@@ -21,7 +21,7 @@ test('with terms still to come, only those have room', async () => {
 });
 test('once the coming term is over, its classes are taken and nothing is asked of it', async () => {
   const s = me(2, 42, 2); await onDay(SHUT, () => assert.notEqual(audit(s, D).items.find((i) => i.id === 'units').have, 48))();
-  s.bids[X] = Object.fromEntries(s.sched[X].list[0].picks.map((c) => [c, 'in'])); // what nobody confirmed is asked about instead (docs/ARCHITECTURE.md, Not confirmed)
+  s.bids[X] = { status: Object.fromEntries(s.sched[X].list[0].picks.map((c) => [c, 'in'])) }; // what nobody confirmed is asked about instead (docs/ARCHITECTURE.md, Not confirmed)
   await onDay(OVER, () => { const u = audit(s, D).items.find((i) => i.id === 'units'); assert.deepEqual([u.have, u.planned], [48, 0]); assert.deepEqual(openNeeds(s, D), []); assert.deepEqual(dueNow(s, D).items, []); })();
   const first = me(1, 0, 1); delete first.profile.credit; await onDay(OVER, () => { assert.equal(reqsView(first, D).now?.rows?.some((i) => i.status === 'short') ?? false, false); assert.deepEqual(openNeeds(first, D), []); })();
 });

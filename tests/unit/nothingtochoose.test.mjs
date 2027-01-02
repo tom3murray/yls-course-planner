@@ -16,10 +16,10 @@ test('first term, away, graduated, not started yet: one sentence each, and nothi
 test('everyone else chooses: a 1L for spring, a transfer in the first term here, the last term, and who has not said their year', () => {
   for (const p of [{ start: '202603', grad: '202901' }, { start: X, grad: '202803', transfer: true }, { start: '202403', grad: X }, { start: '202503', grad: '202803', away: ['202703'] }, {}]) assert.equal(S.idle(me(p), X), null, JSON.stringify(p));
 });
-test('what was taken: without the class sizes of the term nothing is called common or large, and Criminal Law still leads', () => {
+test('what was taken: without the class sizes of the term Criminal Law still leads', () => {
   const t = '202601', s = me({ start: '202503', grad: '202801' }), pool = [...D.byTerm.get(t)], top = (x) => usual(t, { D, state: x, pool }), crim = (o) => /^Criminal Law and Administration/.test(o.title), two = me({ start: '202403', grad: '202701' });
-  useSizes(sizes); let x = top(s); assert.equal(x.heading, 'Common in the first-year spring'); assert.ok(crim(x.top[0]) && x.top.length > 5); assert.equal(top(two).heading, 'Largest classes that term');
-  const { [t]: _, ...rest } = sizes; useSizes(rest); x = top(s); assert.equal(x.heading, ''); assert.ok(x.top.length && x.top.every(crim)); assert.deepEqual(top(two), { top: [], heading: '' }); useSizes(null); assert.equal(top(s).heading, '', 'while they are loading');
+  useSizes(sizes); let x = top(s); assert.ok(crim(x[0]) && x.length > 5); assert.ok(top(two).length > 5);
+  const { [t]: _, ...rest } = sizes; useSizes(rest); x = top(s); assert.ok(x.length && x.every(crim)); assert.deepEqual(top(two), []); useSizes(null);
 });
 test('a transfer with an empty finished term is asked for it, whatever the first law school gave, and hears no alarm', onDay('2027-01-01', () => {
   for (const credit of [{ units: 28 }, {}]) { const s = me({ start: '202603', grad: '202801', transfer: true, credit }), a = audit(s, D), v = reqsView(s, D);

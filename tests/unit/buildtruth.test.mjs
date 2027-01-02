@@ -184,7 +184,7 @@ test('a saved schedule goes, and the ones beside it stay as they were', () => {
 });
 test('units that rest on a waitlist are not counted as sure', { skip: N !== '202701' }, () => {
   useSizes(E); const ev = all.find((o) => /^Evidence$/.test(o.title)), state = student(1); state.sched[N] = { active: 0, list: [{ name: 'A', picks: [ev.crn] }, { name: 'B', picks: [] }, { name: 'C', picks: [] }] }; state.bids = { [N]: { status: { [ev.crn]: 'wait' } } };
-  const l = buildSchedules({ D, state, choices: { closed: true }, keep: [ev.crn] }); assert.ok(l.length); for (const r of l) { assert.equal(r.waiting, ev.u); const sure = r.units - ev.u; assert.equal(r.notes.some((n) => n.text === `Without Evidence, this has ${sure} units, and you need at least 12.`), sure < 12, r.label); }
+  const l = buildSchedules({ D, state, choices: { closed: true }, keep: [ev.crn] }); assert.ok(l.length); for (const r of l) { assert.equal(r.waiting, ev.u); assert.deepEqual([r.sure, r.doubt], [r.units - ev.u, 'Evidence'], r.label); }
 });
 test('a class or professor that was typed leads, also where it clashes with Criminal Law, which one of the three then has', { skip: N !== '202701' }, () => {
   useSizes(E); let typed = 0; const go = (words, year = 1) => buildSchedules({ D, state: student(year), choices: { closed: true }, topics: words.map(topic) });

@@ -113,8 +113,10 @@ export const startOf = (state, gid, term, D) => staysOf(state, gid, D).find((x) 
 const hasTerm = (state, t) => { const span = termsOf(state); return isHere(state, t) && (!span.length || span.includes(t)); };
 /** Does a running total stand for the finished terms, so that nobody has to list them? Not for a transfer, whose earlier units are those of the first law school. */
 export const hasTotal = (s) => !isTransfer(s) && !!s.profile.credit?.units;
+/** Is this term inside that total? It goes through the term before credit.asOf. */
+export const inTotal = (s, t, D) => hasTotal(s) && t < (s.profile.credit.asOf ?? D.next);
 /** Finished terms here with nothing in them, while no total stands for them: nobody can say then what is missing. The first term is known, except a transfer's. */
-export const notEntered = (s, D) => (!s.profile.start || hasTotal(s) ? [] : termsOf(s).filter((t) => t < D.next && !isAway(s, t) && (isTransfer(s) || t !== s.profile.start) && !effectiveTerm(s, t, D).entries.length));
+export const notEntered = (s, D) => (!s.profile.start ? [] : termsOf(s).filter((t) => t < D.next && !inTotal(s, t, D) && !isAway(s, t) && (isTransfer(s) || t !== s.profile.start) && !effectiveTerm(s, t, D).entries.length));
 /** The second term that a yearlong course in `term` still lacks in the plan, or null. */
 export const lacksTerm = (state, gid, term, D) => { const x = staysOf(state, gid, D).find((y) => y.start === term), t = nextTermCode(term); return x && !x.end && t >= D.next && startsIn(D.group.get(gid), seasonOf(term)) && hasTerm(state, t) ? t : null; };
 /** "Fall 2027", or "Fall 2027 and Spring 2028" for a yearlong course that can start then. */
@@ -277,7 +279,7 @@ export function halfOf(gid, D) {
   return pairs.get(D).get(canonical(gid, D)) ?? null;
 }
 /** The name of both halves together: "Housing Clinic". */
-export const clinicName = (title) => title.replace(/:? *\b(seminar|fieldwork)$/i, '').trim();
+export const clinicName = (title) => title.replace(/(\s*:|\s+[-–—])?\s*\b(seminar|fieldwork)$/i, '').trim() || title;
 /** The catalog names some fieldwork unlike its seminar ("Worker and Immigrant Rights Advocacy: Fieldwork" beside "... Advocacy Clinic: Seminar"). Both halves get the clinic's name, so that they are one clinic wherever names are counted. */
 export const asHalf = (title, gid, D) => { const o = gid && /fieldwork$/i.test(title) && halfOf(gid, D); return o ? `${clinicName(o.title)}: Fieldwork` : title; };
 /** What to call a course where its other half goes along with it. */

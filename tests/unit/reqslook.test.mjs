@@ -28,7 +28,7 @@ test('only what is finished is called done, on the screen and on paper', () => {
 test('the units of a repeat stay out of the total, also of the same course under another name', () => {
   for (const g of ['administrative-law', 'legislation']) {
     const s = S({ 202601: [{ g: g === 'legislation' ? STAT : g }], 202703: [{ g }] }), u = item(s, 'units'), n = (t) => audit(s, D).terms.find((x) => x.code === t).lo;
-    assert.equal(u.have + u.planned, 17 + n('202601')); assert.equal(u.hi, 17 + n('202601') + n('202703')); assert.equal(u.twice, n('202703'));
+    assert.equal(u.have + u.planned, 17 + n('202601')); assert.equal(u.hi, 17 + n('202601') + n('202703')); assert.equal(u.twice, D.group.get(g).title);
     assert.equal(item(s, 'graded').have + item(s, 'graded').planned, n('202601')); assert.ok(cardNotes(s.plan['202703'][0], '202703', s, D).some((x) => x.text === 'Repeats Spring 2026, so its units may not count'));
   }
   const all = S({ 202601: [{ g: STAT }, own('A', 11)], 202603: [own('B', 13)], 202701: [own('C', 13)], 202703: [{ g: 'legislation' }, own('D', 10)], 202801: [own('E', 15)] }), sum = reqsView(all, D).sum; assert.match(sum, /^Up to 1 unit/); assert.doesNotMatch(sum, /All planned/);

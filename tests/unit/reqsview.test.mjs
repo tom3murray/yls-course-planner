@@ -41,7 +41,7 @@ test('the number still to plan is the number of open lines, and a passed deadlin
 });
 test('a finished second term asks for a class of that term, and nothing wanted counts for it', () => {
   const y = +start.slice(0, 4), t = `${y}01`, s = state({ [t]: [{ g: null, custom: 'A graded class', kind: 'outside', u: 8 }] }, { start: `${y - 1}03`, grad: `${y + 2}01` });
-  const i = reqsView(s, D).rows.find((x) => x.id === 'graded2'); assert.equal(i.term, t); assert.equal(i.lined, undefined); assert.match(i.name, /^Graded units in Spring/); assert.match(missing(i), /^Add another Spring \d+ course$/);
+  const i = reqsView(s, D).rows.find((x) => x.id === 'graded2'); assert.equal(i.term, t); assert.equal(i.lined, undefined); assert.match(i.name, /^Graded units in Spring/); assert.match(missing(i), /^Is a Spring \d+ course missing\?$/);
 });
 test('an open line says what is missing in a few words', () => {
   const v = reqsView(state(), D), of = (x, id) => missing(x.rows.find((i) => i.id === id));

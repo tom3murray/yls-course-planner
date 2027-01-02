@@ -8,9 +8,6 @@ import { otherHalf } from './filters.js';
 const fallOf = (t) => +t.slice(0, 4) - (seasonOf(t) === 'spring' ? 1 : 0);
 /** The year of law school a student is in during `term`: 1, 2 or 3, and 0 while they have not said. */
 export const yearIn = (state, term) => { const s = state?.profile?.start; return !s || s > term ? 0 : Math.min(3, fallOf(term) - fallOf(s) + 1 + isTransfer(state)); };
-/** From their first spring on, students can begin a clinic (law.yale.edu/clinics). True in that spring. */
-export const firstSpring = (state, term) => seasonOf(term) === 'spring' && yearIn(state, term) === 1;
-export const MAY_BEGIN = 'First-year students can begin clinics in spring';
 
 const ORDER = ['first', 'second', 'third'], yearsIn = (s) => ORDER.flatMap((w, i) => (new RegExp(`\\b(?:${w}|${i + 1})[- ]?(?=(?:year|L)|,? (?:and|or|and/or) (?:second|third)[- ]year)`, 'i').test(s) ? [i + 1] : []));
 const WHO = '((?:JD )?(?:(?:first|second|third|[123]L)(?:[- ]years?|-)?(?:,? (?:and|or|and/or) |, )?)+)', ONLY = new RegExp(`\\b(open to|open only to|limited to)(?: all)?(?: YLS)? ${WHO}`, 'i'), RANK = new RegExp(`\\b(no )?(?:preference|priority)(?: (?:will be|is))?(?: given)? to ${WHO}`, 'ig');
@@ -39,9 +36,5 @@ export const textsOf = (o, texts, D) => `${texts[o.crn] ?? ''} ${texts[otherHalf
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 /** The same as a sentence about a course, for a page that is not about one class. '' when nothing is said. */
 export const timeLine = (html) => { const l = timeAsked(html); return l.length ? `Its latest description asks for ${l.join(' and ').replace(/ (?=[AP]M)/g, '\u00a0')}.` : ''; };
-/** Who may take a clinic and how much time it takes, as far as its description says: "Open only to JD students. Not posted: hours a week". Whether a year may take it is said to a student in their first spring. '' for one that goes on from another, whose way in says it, and for a class that is no clinic. */
-export function clinicSays(o, html, state) {
-  const text = plain(html); if (o.en !== 'clinic' || !text.trim() || gate(o, html).only || /^Advanced\b/.test(o.title) || /open only to (?:students|those)[^.]* (?:completed|were)/i.test(text)) return '';
-  const jd = sure(text).replace(/J\.\s?D\.?/g, 'JD').replace(/LL\.?M\.?/g, 'LLM'), m = /open (only )?to (JD (?:and|or) LLM|JD) students/i.exec(jd), year = /\b(?:first|second|third)[- ]year\b|\b[123]Ls?\b/i.test(jd), time = timeAsked(html), live = /clinic|fieldwork|practicum|externship/i.test(o.title);
-  return [m && `Open ${m[1] ?? ''}to ${m[2]} students`, !year && live && state && firstSpring(state, o.t) && MAY_BEGIN, ...time.map(cap), !time.length && live && 'Not posted: hours a week'].filter(Boolean).join('. ');
-}
+/** How much time a clinic takes, as far as its description says. '' for one that goes on from another, and for a class that is no clinic. */
+export const clinicSays = (o, html) => (o.en !== 'clinic' || /^Advanced\b/.test(o.title) || gate(o, html).only ? '' : timeAsked(html).map(cap).join('. '));

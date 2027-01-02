@@ -2,6 +2,7 @@
 // The rule and how often courses at each word ran the next time: docs/RECORD.md.
 import { andList, nextTermCode, seasonOf, termLabel } from './format.js';
 export const SIDES = ['fall', 'spring'], OTHER = { fall: 'spring', spring: 'fall' };
+const yearOf = (t) => t.slice(0, 4) - !t.endsWith('03'); // the school year, by its fall
 const LAST = 4, YEARS = 4, FRESH = 4 /* a course is new when two full years before it are on record without it. Seen first in the second term on record, it may be old */, low = (x) => x[0].toLowerCase() + x.slice(1);
 
 /** The falls and springs that the catalog covers, oldest first. A term without classes, or one that is only partly posted, is not covered. indexCore() works it out once. */
@@ -25,12 +26,12 @@ function side(s, on, D, older) {
 }
 /** {fall, spring, regular, season, last}. fall and spring: {ran, of, level, terms, first, last}. level: 'every', 'most', 'some', 'past' (not in the last two), 'new' (one chance so far, or none), 'none'.
  *  gone: no class in the last four school years. Such courses stand under one last heading in the lists, out of every count.
- *  regular: every or most falls, or springs. season: when to plan it, 'fall', 'spring' or 'either'. indexCore() stores it on each course. */
+ *  regular: every or most falls, or springs, or in at least 3 of the last 4 school years, whichever semester it was. season: when to plan it, 'fall', 'spring' or 'either'. indexCore() stores it on each course. */
 export function makeRecord(g, D) {
   const on = [...new Set(recordOf(g, D).map((o) => o.t))].sort(), fall = side('fall', on, D, g.since), spring = side('spring', on, D, g.since), [f, s] = [fall, spring].map(share);
   const better = f - s >= 0.5 || (f && !s) ? 'fall' : s - f >= 0.5 || (s && !f) ? 'spring' : f || s || !on.length ? 'either' : seasonOf(on.at(-1));
-  const last = on.at(-1) ?? '', gone = last !== '' && last < (covered(D).slice(-YEARS * 2)[0] ?? '');
-  return { fall, spring, gone, regular: [fall, spring].some((r) => ['every', 'most'].includes(r.level)), season: g.yl?.from ?? better, last };
+  const last = on.at(-1) ?? '', years = [...new Set(covered(D).map(yearOf))].slice(-YEARS) /* the last school years */, gone = last !== '' && last < (covered(D).slice(-YEARS * 2)[0] ?? '');
+  return { fall, spring, gone, regular: [fall, spring].some((r) => ['every', 'most'].includes(r.level)) || years.filter((y) => on.some((t) => yearOf(t) === y)).length >= YEARS - 1, season: g.yl?.from ?? better, last };
 }
 export const record = (g, D) => g.record ?? makeRecord(g, D);
 /** Did it run in this season in one of its last two chances? Then it can be planned for it. */

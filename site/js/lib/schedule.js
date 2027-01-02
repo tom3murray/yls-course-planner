@@ -1,5 +1,6 @@
 // Schedule engine: meeting clashes, exam issues and totals. Pure functions, no DOM.
 import { date, time } from './format.js';
+import { RULES as R } from './degree.js';
 
 const meetings = (o) => o.m ?? [];
 const sameTerm = (a, b) => !a.t || !b.t || a.t === b.t;
@@ -100,10 +101,10 @@ export function freeDays(list) {
 export const n = (x, w) => `${x} ${w}${x === 1 ? '' : /(sh|ch|s)$/.test(w) ? 'es' : 's'}`;
 /** ", 3 of them waitlisted", right after a number of units. '' when every class is sure. */
 export const waitWords = ({ lo, hi, waitLo, waitHi }) => (!waitHi ? '' : waitLo === lo && waitHi === hi ? ', all waitlisted' : `, ${waitLo === waitHi ? waitLo : `${waitLo} to ${waitHi}`} of them waitlisted`);
-/** -> [total, what is worth knowing about it]. Terms need 12 to 16 units. */
+/** -> [total, what is worth knowing about it]. How many a term needs: lib/degree.js. */
 export function unitLine(t) {
   const { lo, hi, count, open, own } = t, wait = waitWords(t);
   if (!count && !own) return ['No classes yet', ''];
   const total = lo === hi ? n(lo, 'unit') : `${lo} to ${hi} units`;
-  return [total, (hi < 12 ? ` of at least 12${wait}` : lo > 16 ? `${wait}, over the maximum of 16` : lo === 16 ? `${wait}, the maximum` : hi > 16 ? `${wait}, maximum 16` : wait || ` in ${n(count, 'class')}${own ? ' and other work' : ''}`) + (open ? `. Choose units for ${n(open, 'class')}` : '')];
+  return [total, (hi < R.min ? ` of at least ${R.min}${wait}` : lo > R.max ? `${wait}, over the maximum of ${R.max}` : lo === R.max ? `${wait}, the maximum` : hi > R.max ? `${wait}, maximum ${R.max}` : wait || ` in ${n(count, 'class')}${own ? ' and other work' : ''}`) + (open ? `. Choose units for ${n(open, 'class')}` : '')];
 }

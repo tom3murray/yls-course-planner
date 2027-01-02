@@ -5,7 +5,7 @@ import { soonLine, turnOf } from '../../site/js/components/turn.js'; import { te
 const site = (day, posting, read = day) => ({ next: '202703', posting, term: new Map(), freshness: freshnessOf({ checkedAt: read + 'T12:00:00Z' }, Date.parse(day + 'T17:00:00Z')) });
 const waits = { code: '202801', label: 'Spring 2028', count: 180, from: '2027-09-08' }, few = { code: '202801', label: 'Spring 2028', count: 9 }, summer = { code: '202802', label: 'Summer 2028', count: 2 };
 test('the next semester is posted, or being posted: one sentence, for Schedule and Catalog changes', () => {
-  assert.equal(soonLine(site('2027-09-01', [waits])), 'Spring 2028 classes are posted. This page moves to them once add/drop ends.'); assert.equal(soonLine(site('2027-09-01', [summer, few])), 'YLS is posting Spring 2028: 9 classes so far. This page moves there once most are listed.');
+  assert.equal(soonLine(site('2027-09-01', [waits])), 'Spring 2028 classes are posted. This page moves to them once add/drop ends.'); assert.equal(soonLine(site('2027-09-01', [summer, few])), 'YLS is posting Spring 2028: 9 classes so far.');
   for (const l of [[], undefined, [summer]]) assert.equal(soonLine(site('2027-09-01', l)), ''); assert.equal(turnOf(blank(), site('2027-09-01', [waits]), '2027-09-01').soon, soonLine(site('2027-09-01', [waits])));
   for (const f of ['changes', 'next', 'plan']) assert.doesNotMatch(readFileSync(new URL(`../../site/js/views/${f}.js`, import.meta.url), 'utf8'), /being posted|are posted|D\.posting\.(?:filter|map)/, f);
 });

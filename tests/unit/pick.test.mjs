@@ -51,9 +51,9 @@ test('the summary counts every line once', () => {
   assert.equal(summary({ units: { need: 83, have: 17, planned: 66 }, open: [], rest: [row('ontrack')], low: '202901' }), 'All planned, but Spring 2029 is under 12 units');
   assert.equal(summary({ units: { need: 83, have: 17, planned: 66 }, open: [], rest: [row('ontrack')], high: '202703', low: '202801' }), 'All planned, but Fall 2027 is over 16 units and Spring 2028 is under 12', 'both terms, not only one');
 });
-test('regular means every or most falls, or springs', () => {
+test('regular means every or most falls, or springs, or three of the last four years', () => {
   const of = (...ts) => makeRecord({ off: ts.map((t) => ({ t })) }, D).regular;
-  assert.equal(of('202401', '202503', '202701'), false, 'no semester to plan for'); assert.equal(of('202503', '202603'), true, 'both falls since it began'); assert.equal(of('202303', '202403', '202503'), true); assert.equal(of('202601'), false); assert.equal(of('202603'), false, 'new');
+  assert.equal(of('202401', '202503', '202701'), true, 'three of the last four years, whichever semester'); assert.equal(of('202401', '202503'), false, 'two of them'); assert.equal(of('202303', '202401', '202601'), false, 'twice in one year is one year'); assert.equal(of('202503', '202603'), true, 'both falls since it began'); assert.equal(of('202303', '202403', '202503'), true); assert.equal(of('202601'), false); assert.equal(of('202603'), false, 'new');
 });
 test('suggestions: what the degree still needs rises as the terms run out, and an advanced, one-unit or permission course waits', () => {
   const mk = (title, x) => { const id = title.toLowerCase(); return { g: { id, title, off: falls.map((t) => ({ t, g: id, title, u: 3, cap: 60, prof: ['Ann Bell'], req: [], en: 'open', ...x })) } }; };

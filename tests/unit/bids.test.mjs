@@ -89,13 +89,11 @@ test('one asks a professor by name, and a waitlisted class never reads as if one
   assert.equal(say({ en: 'limited' }, 'wait'), 'You are on the waitlist. Answer any offer you get.'); assert.match(say({ en: 'limited' }, 'wait', 'First-day attendance is required to hold a place in the class or on the waiting list.'), /Go to the first class/);
   assert.equal(firstClass('The first class is on Monday. Ask about the waiting list.'), false);
 });
-test('a clinic says who can take it and how much time it takes, only in the words of its description', () => {
+test('a clinic says how much time it takes, only in the words of its description', () => {
   const o = (title) => ({ title, en: 'clinic', req: [], prof: [] }), at = (title, html) => clinicSays(o(title), html);
-  assert.equal(at('Immigrant Rights Clinic: Seminar', 'This clinic is open to JD and LLM students.'), 'Open to JD and LLM students. Not posted: hours a week');
+  assert.equal(at('Immigrant Rights Clinic: Seminar', 'This clinic is open to JD and LLM students.'), '', 'nothing is said of what we could not find');
   assert.equal(at('Housing Clinic: Seminar', 'Students are expected to devote at least 8 to 12 hours outside of class to their clients’ cases each week.'), 'At least 8 to 12 hours a week outside class');
-  assert.equal(at('Reentry Clinic', 'Open only to J.D. students.'), 'Open only to JD students. Not posted: hours a week');
-  assert.doesNotMatch(at('Appellate Clinic', 'The course is open to second-year and third-year JD students.'), /limit by year/);
-  for (const x of ['Advanced Housing Clinic']) assert.equal(at(x, 'Open only to JD students.'), ''); assert.equal(at('Housing Clinic', undefined), ''); assert.equal(clinicSays({ ...o('Evidence'), en: 'open' }, 'Open only to JD students.'), '');
+  const hours = 'Plan on at least 8 to 12 hours outside of class each week.'; assert.match(at('Housing Clinic', hours), /8 to 12 hours/); assert.equal(at('Advanced Housing Clinic', hours), ''); assert.equal(at('Housing Clinic', undefined), ''); assert.equal(clinicSays({ ...o('Evidence'), en: 'open' }, hours), '');
 });
 test('a day to apply that was written for another year is no day to apply', () => {
   const by = (d, t) => ownDeadline(`Interested students must submit a statement by ${d}.`, t);

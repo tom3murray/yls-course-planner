@@ -1,6 +1,7 @@
 // Loads and indexes site/data. See docs/ARCHITECTURE.md for record shapes.
 import { stillListing, useDates } from './dates.js';
 import { coveredTerms, makeRecord } from './record.js';
+import { useClass } from './degree.js';
 import { clock, setClock } from './format.js';
 export let D = null;
 const j = async (f, how) => { const r = await fetch(new URL('../../data/' + f, import.meta.url), how); if (!r.ok) throw new Error(f + ' ' + r.status); setClock(Date.parse(r.headers?.get('date'))); return r.json(); };
@@ -19,7 +20,7 @@ export function freshnessOf({ checkedAt: at, examsCheckedAt: examsAt = at, kept,
   return { at, examsAt, kept: facts, on, examsOn: days(examsAt) < Infinity ? longDate(examsAt) : '', old, month: days(at) >= 30, examsOld: !old && days(examsAt) >= 7, text: !known ? 'Course list check time not known' : days(at) < 1 ? `Course list checked ${ago(at, now)}` : `Course list last checked on ${on}` };
 }
 export function indexCore(core) {
-  useDates(core);
+  useDates(core); useClass(null); // until the class of the student is known
   const d = { ...core, offering: new Map(), group: new Map(), prof: new Map(), byTerm: new Map(), term: new Map() };
   for (const t of core.terms) { d.term.set(t.code, t); d.byTerm.set(t.code, []); }
   for (const o of core.offerings) { o.id ??= `${o.t}-${o.crn}`; d.offering.set(o.id, o); d.byTerm.get(o.t).push(o); }
