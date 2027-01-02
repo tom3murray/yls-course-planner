@@ -16,7 +16,7 @@ import { oddExams, translate, sound } from './meaning.mjs';
 import { ReadError, say } from './causes.mjs';
 import { key } from '../scripts/labels.mjs';
 import { inRecord, goodLink, labelOf } from './terms.mjs';
-import { collapsed, diffTerm, listed, people } from '../scripts/diff.mjs';
+import { collapsed, diffTerm, heldSince, listed, people } from '../scripts/diff.mjs';
 import { groupId, setAutoAliases, addAlias, ownId } from '../scripts/titles.mjs';
 import { joinTerms, stillIs } from '../scripts/joins.mjs';
 import { keepWindows } from './calendar.mjs';
@@ -211,7 +211,7 @@ async function main() {
 
   // Older terms read for the first time (a fresh clone) are not news; a newer term is.
   const newestStored = files[0];
-  const found = results.filter((r) => r.prev || (newestStored && r.data.term > newestStored)).flatMap((r) => diffTerm(r.prev, r.data, at)).map((e) => ({ ...e, since: status.parts?.courses.at ?? status.checkedAt })) // it changed after `since` and before `at`
+  const found = results.filter((r) => r.prev || (newestStored && r.data.term > newestStored)).flatMap((r) => diffTerm(r.prev, r.data, at)).map((e) => { const from = status.parts?.courses.at ?? status.checkedAt, wait = heldSince(status.parts?.terms?.[e.t], past.get(e.t)?.courses.find((c) => c.crn === e.crn), e.field); return { ...e, since: wait && !(wait > from) ? new Date(Date.parse(wait) - 2 * 864e5).toISOString() : from }; }) // it changed after `since` and before `at`
     .filter((e) => !history.some((h) => h && ['t', 'crn', 'kind', 'field', 'was', 'now', 'since'].every((k) => JSON.stringify(h[k]) === JSON.stringify(e[k])))); // noted by an update that was stopped before it saved the classes
 
   await mkdir(OUT, { recursive: true });

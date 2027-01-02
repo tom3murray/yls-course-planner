@@ -215,6 +215,20 @@ export const EVENTS = {
     const ids = A.filter((c) => c.meets.length).slice(0, 15).map((c) => c.crn), f = rows((x) => { if (ids.includes(String(C(x).CRN))) for (const m of S(x).STR_MeetingInfoList.List) Object.assign(m, { Day: 'Wednesday', StartTime: '4:10', EndTime: '6:00' }); }), m = (r) => ids.map((i) => off(r, i).m);
     const was = m(await day(w, 0, copy())), a = await day(w, 1, copy(), f); assert.equal(a.outcome.cause, 'field'); assert.deepEqual(m(a), was); const b = await day(w, 3, copy(), f); assert.equal(b.outcome.cause, 'field'); assert.ok(m(b).every((x) => JSON.stringify(x) === '[[0,0,0]]')); const c = await day(w, 4, copy()); assert.equal(c.outcome.cause, null); assert.deepEqual(m(c), was); return 'reported at once, and not stated after a day';
   },
+  'letters nobody can see, and letters that only look the same': async (w) => {
+    const see = (r) => [r.core.profs.map((p) => p.id).sort(), r.core.groups.map((g) => g.id).sort()], was = see(await day(w, 0, copy()));
+    for (const [n, f] of [(s) => s.replace(' ', '\u200b '), (s) => s.replace(/^(..)/, '$1\u00ad'), (s) => '\ufeff' + s, (s) => s.replace('a', '\u0430'), (s) => s.replace(/[a-z]/, (c) => String.fromCodePoint(c.codePointAt(0) + 0xfee0))].entries()) {
+      let k = 0; const r = await day(w, n + 1, copy(), rows((x) => { if (k++ > 2) return; C(x).Title = f(C(x).Title); S(x).StringOfInstructors = f(S(x).StringOfInstructors); })); assert.deepEqual(see(r), was, String(n)); } return 'one person and one course each';
+  },
+  'a professor gets a middle initial': async (w) => {
+    const d = copy(), c = d[T].courses.find((x) => x.instructors && !/,| and /.test(x.instructors)), name = c.instructors; const r0 = await day(w, 0, copy()); c.instructors = name.replace(' ', ' Q. ');
+    const r = await day(w, 1, d); assert.deepEqual(off(r, c.crn).prof, [name]); assert.equal(r.core.profs.length, r0.core.profs.length); return 'the same person';
+  },
+  'the change list while a change is not believed yet': async (w) => {
+    const moved = rows((x) => { for (const m of S(x).STR_MeetingInfoList.List) { m.StartTime = later(m.StartTime); m.EndTime = later(m.EndTime); } }), c = A.find((x) => x.meets.length), at = (d) => new Date(Date.now() + d * DAY - 36e5).toISOString(), log = [{ crn: c.crn, title: c.title, what: 'Meeting Start Time', now: later(c.meets[0].start), at: at(1) }], news = (r) => r.changes.filter((e) => e.crn === c.crn && e.field === 'meets');
+    await day(w, 0, copy()); const was = news(await day(w, 1, copy(), { ...moved, log })); assert.equal(was.length, 1, 'the log is read'); assert.equal(was[0].now, undefined);
+    for (const t of [4, 8, 9]) await day(w, t, copy(), { ...moved, log }); const l = news(await day(w, 10, copy(), { ...moved, log })); assert.equal(l.length, 1); assert.ok(l[0].was && l[0].now && l[0].was !== l[0].now); assert.equal(l[0].at, log[0].at); return 'no old value is called new, and later both are given';
+  },
 };
 /** Returns [[name, null or the error, what happened]]. */
 export async function play(filter) {

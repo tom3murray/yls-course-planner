@@ -5,7 +5,7 @@ import { readFile, writeFile, readdir, mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { clean, baseTitle, groupId, slug, setAutoAliases, autoAliasesOf, ALIASES, splitOf, DIVIDED } from './titles.mjs';
-import { people, listed, realTime } from './diff.mjs';
+import { heldSince, people, listed, realTime } from './diff.mjs';
 import { mendTerm, enrollOf, evalOf, collapsed, forget, inWords, SAID } from './facts.mjs';
 import { relate, signs } from './relations.mjs';
 import { lastGood } from './lastgood.mjs';
@@ -64,11 +64,12 @@ const was = good.core?.next ?? null, yale = today.toLocaleDateString('en-CA', { 
 const choice = chooseNext(allRaws.map((r) => ({ term: r.term, label: r.label, n: size(r) })).filter((t) => t.n), calendar.terms ?? {}, was, yale, calendar.enroll), { posting } = choice, raws = allRaws.filter((r) => choice.use.includes(r.term));
 const terms = raws.map((r) => ({ code: r.term, label: r.label, season: r.term.endsWith('03') ? 'fall' : r.term.endsWith('01') ? 'spring' : 'summer', year: +r.term.slice(0, 4) }));
 const offerings = [], groups = new Map(), profs = new Map();
+const whoId = (n) => slug(n) || 'name-' + [...n].map((x) => x.codePointAt(0).toString(36)).join('').slice(0, 80), spelled = new Map(raws.flatMap((r) => r.courses.filter(listed).flatMap((c) => people(c.instructors).filter((n) => n !== n.toUpperCase()).map((n) => [whoId(n), n])))); // one person under two spellings has the newest one
 for (const r of raws) {
   const also = (e) => (Array.isArray(e.also) ? e.also : []).filter((x) => /^20\d\d-\d\d-\d\d$/.test(x?.start)).map((x) => [x.start, ...(realTime(x.time) ? [mins(x.time)] : [])]); // earlier exams of the class: [day, minute]
   const ex = new Map(r.exams.map((e) => [e.crn, e])), desc = {}; if (r.term >= terms.at(-1).code) { notes.push(...r.notes.map((x) => `${r.label}: ${x}`)); left.push(...r.aside.map((x) => `${r.label}: ${x}`)); }
   for (const c of r.courses.filter(listed)) {
-    const id = `${r.term}-${c.crn}`, g = groupId(c.title, id, c.instructors), names = people(c.instructors), e = ex.get(c.crn), odd = c.odd ?? [], own = c.meets.length ? ownDates(c.desc) : '';
+    const id = `${r.term}-${c.crn}`, g = groupId(c.title, id, c.instructors), names = [...new Set(people(c.instructors).map((n) => spelled.get(whoId(n)) ?? n))], e = ex.get(c.crn), odd = c.odd ?? [], own = c.meets.length ? ownDates(c.desc) : '';
     const o = {
       id, t: r.term, crn: c.crn, num: c.num, sec: c.sec, g, title: clean(c.title), prof: names,
       u: c.uLo, ...(c.uHi > c.uLo ? { u2: c.uHi } : {}), en: enrollOf(c), ev: evalOf(c),
@@ -81,7 +82,7 @@ for (const r of raws) {
     offerings.push(o); desc[c.crn] = c.desc ?? '';
     if (!groups.has(g)) groups.set(g, { id: g, title: '', offered: [] });
     const G = groups.get(g); G.title = splitOf(c.title, c.instructors)?.title ?? baseTitle(c.title); G.offered.push(o.id);
-    for (const n of names) { const p = slug(n); if (!profs.has(p)) profs.set(p, { id: p, name: n, offered: [] }); profs.get(p).offered.push(o.id); }
+    for (const n of names) { const p = whoId(n); if (!profs.has(p)) profs.set(p, { id: p, name: n, offered: [] }); profs.get(p).offered.push(o.id); }
   }
   await writeFile(new URL(`desc-${r.term}.json`, OUT), JSON.stringify(desc));
 }
@@ -138,7 +139,7 @@ const recent = allRaws.filter((r) => r.term >= next || r.term in running);
 // One bad entry is left out, and a room is never published.
 const entry = (e) => e && typeof e.at === 'string' && Date.parse(e.at) <= Math.max(today, Date.now()) + 864e5 && /^\d{6}$/.test(e.t) && (e.title == null || typeof e.title === 'string');
 let changes = [];
-for (const log of [yls, []]) try { changes = publishedChanges({ own: changelog.filter(entry), yls: (Array.isArray(log) ? log : []).filter((e) => entry(e) && e.crn && typeof (e.what ?? '') === 'string'), raws: recent, next, running }).filter((e) => e.title && ['added', 'removed', 'changed'].includes(e.kind) && !(e.field === 'room' && (e.now || e.was))); break; } catch (e) { notes.push(`The catalog's change log was left out: ${e.message}`); }
+for (const log of [yls, []]) try { changes = publishedChanges({ own: changelog.filter(entry), yls: (Array.isArray(log) ? log : []).filter((e) => entry(e) && e.crn && typeof (e.what ?? '') === 'string'), raws: recent, next, running, held: (g, c) => { const part = status.parts?.terms?.[g.t], at = g.field === 'exam' ? part?.exams : part?.at; return at < g.at || !!heldSince(part, c, g.field); } }).filter((e) => e.title && ['added', 'removed', 'changed'].includes(e.kind) && !(e.field === 'room' && (e.now || e.was))); break; } catch (e) { notes.push(`The catalog's change log was left out: ${e.message}`); }
 while (JSON.stringify(changes).length > 190000) changes = changes.slice(0, Math.floor(changes.length * 0.8));
 await writeFile(new URL('changes.json', OUT), `{"logAt":${JSON.stringify(status.parts?.log?.at ?? null)},"entries":${line(changes)}}\n`);
 // The switch at the top names the semester, from the first moment of a first visit.
