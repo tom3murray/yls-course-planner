@@ -88,11 +88,12 @@ export function joinTerms(raws, aliases, listed = () => true) {
   }
   // A name that is listed again after the course it led to, and is not that course: a title that was wrong for a day, or an old title that a new course took.
   // But not a name that comes back with the number and the professor it had before it was renamed: that is the same course again, whatever a term does to its text (an empty description, or the one of its other season).
-  const another = (a, b, names) => { // names: the ids that stand for a
+  const first = new Map(); side.forEach((ids, i) => ids.forEach((id) => first.has(id) || first.set(id, i)));
+  const another = (a, b, names) => { // names: the ids that stand for a. A name the course had before those (a renamed course that was renamed again) is no course it led to.
     let was = null; const nums = new Set(), before = [], again = (c) => before.some((y) => clean(c.num) !== '' && y.num === c.num && alikeWho(y, c));
     for (const t of terms) {
       for (const x of t.rows) if (!was && names.has(x.own)) before.push(x.c); else if (was && names.has(x.own) && !again(x.c) && !isSame({ id: b, ...was, nums }, { id: x.own, t, c: x.c })) return true;
-      for (const x of t.rows) if (!names.has(x.own) && follow(x.own) === b) { was = { t, c: x.c }; nums.add(x.c.num); }
+      for (const x of t.rows) if (!names.has(x.own) && follow(x.own) === b && (x.own === b || !(first.get(x.own) < first.get(a)))) { was = { t, c: x.c }; nums.add(x.c.num); }
     }
     return false;
   };

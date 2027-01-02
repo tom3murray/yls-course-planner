@@ -67,6 +67,11 @@ test('chains, a name that comes back, and terms read late', () => {
   const late = run([a, d]); assert.deepEqual(late.joined, [['art-law', 'museums-and-galleries']]); const all = run([d, a, b], late.map);
   setAutoAliases(all.map); assert.equal(new Set(['Art Law', 'Law of Museums', 'Museums and Galleries'].map((x) => groupId(x))).size, 1); setAutoAliases({});
 });
+test('a course renamed by hand, and later by itself, stays one in the next run', () => {
+  const justice = (t, title, o) => term(t, c(title, '21116', 'justice', o), filler()), RULE = 'Department of Justice, the President, and the Rule of Law';
+  const raws = [justice('202401', 'The Department of Justice', { desc: text('older') }), justice('202403', RULE, { num: '20116' }), justice('202601', RULE), justice('202801', 'Law of the Executive Branch')], r = run(raws);
+  assert.deepEqual(r.joined, [['department-of-justice-the-president-and-the-rule-of-law', 'law-of-the-executive-branch']]); const next = run(raws, r.map); assert.deepEqual([next.joined, next.parted], [[], []]);
+});
 test('two names side by side in one term undo an automatic join for good, and never one made by hand', () => {
   const a = term('202801', c('Art Law', '21001', 'art')), b = term('202901', c('Law of Museums', '21001', 'art')), r = run([a, b]); assert.equal(r.joined.length, 1);
   const both = term('203001', c('Art Law', '21001', 'art'), c('Law of Museums', '21005', 'art')), x = run([a, b, both], r.map); assert.deepEqual(x.parted, [['art-law', 'law-of-museums']]); assert.deepEqual(x.map, {});
