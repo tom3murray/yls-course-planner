@@ -21,6 +21,15 @@ async function inLater(s, n, cut = 99) {
 }
 const plainClass = nextOfferings.find((o) => o.m.length && !o.pair && !o.yl);
 export default {
+  async 'a shared schedule shows no exam clash for who writes the paper, and an answer on a seat can be corrected after add/drop'(t) {
+    const fixed = (o) => o.ex?.at && !o.ex.e && !o.pair && !o.yl, pair = nextOfferings.filter((o) => fixed(o) && /paper option/i.test(o.ev)).flatMap((a) => nextOfferings.filter((b) => fixed(b) && b.g !== a.g && b.ex.s === a.ex.s && b.ex.at === a.ex.at).map((b) => [a, b]))[0];
+    if (pair) for (const paper of [undefined, [pair[0].crn]]) {
+      const s = await t.open(); await s.goto('s/' + await encodeShare({ kind: 'schedule', term: next, crns: pair.map((o) => o.crn), name: 'A', paper })); await s.page.locator('.classes li').first().waitFor();
+      assert.equal(/exams at the same time| exam\./.test(await s.page.locator('.shared').innerText()), !paper); assert.equal(await s.page.locator('.classes .is-clash').count(), paper ? 0 : 2); await s.close();
+    }
+    const o = plainClass, s = await t.open({ state: { v: 1, sched: { [next]: { active: 0, list: [{ name: 'A', picks: [o.crn] }] } }, bids: { [next]: { status: { [o.crn]: 'wait' } } } } }), p = s.page, seat = p.getByLabel('Your seat in ' + o.title), { add } = (await import('../../../site/js/lib/bids.js')).datesFor(next);
+    if (!add) return; await p.clock.setFixedTime(new Date(Date.parse(add[1] + 'T12:00:00') + 10 * 864e5)); await s.goto(); await seat.waitFor(); assert.equal(await seat.inputValue(), 'wait'); await seat.selectOption({ label: 'In' }); assert.equal((await stateOf(p)).bids[next].status[o.crn], 'in'); await seat.selectOption({ label: 'Got a seat?' }); await seat.waitFor();
+  },
   async 'schedule share link opens in a fresh browser and copies'(t) {
     const a = await t.open({ state: seeded() });
     await a.goto(); await a.page.locator('.next-more > button').click(); await a.page.getByRole('button', { name: 'Share', exact: true }).click();

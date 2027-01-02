@@ -342,7 +342,7 @@ export default {
         const box = record.locator(`[data-id="${o.id}"]`), text = ((await box.innerText()) + (o.t === next ? ' ' + await root.locator('.course-secs').innerText() : '')).replace(/\s+/g, ' '), [n, cap] = sizes[o.t]?.[o.crn] ?? [], seats = o.cap ?? cap, at = `${o.id}, ${label}: ${text}`, has = (re, what) => assert.match(text, re, `${what} ${at}`), told = (fact, any, what) => { const own = text.match(any); assert.ok(own ? own.some((x) => fact.test(x.trim())) : fact.test(usual), `${what} ${at} | ${usual}`); };
         for (const p of o.prof) assert.ok(text.includes(o.prof.length > 2 ? p.split(' ').at(-1) : p), 'professor ' + at);
         told(new RegExp(`(^|\\D )${units(o).replace('–', ' to ')}`), /[\d to]+ units?/g, 'units'); assert.ok(text.includes(o.m.length ? meets(o.m) : 'No set time'), 'meets ' + at);
-        told(!o.ev ? /no exam/i : /exam/i.test(o.ev) ? /exam/i : /paper/i, /(no )?(exam|paper)[a-z ]*/gi, 'work'); told(new RegExp(o.en === 'clinic' ? 'clinic' : ENROLL[o.en], 'i'), /clinic|open to anyone|limited seats|professor’s permission/gi, 'type');
+        told(!o.ev ? /no exam/i : /exam/i.test(o.ev) ? /exam/i : /paper/i, /(no )?(exam|paper)[a-z ]*/gi, 'work'); told(new RegExp(o.en === 'clinic' ? 'clinic' : ENROLL[o.en], 'i'), /clinic|open enrollment|limited seats|professor’s permission/gi, 'type');
         if (o.t >= '202503') told(o.gm === 3 ? /credit\/fail/i : o.hl === 1 || n > 15 ? /at most 40% get Honors/i : /Honors/, /[^.,]*Honors|credit\/fail/gi, 'limit'); // it began in Fall 2025
         if (o.t !== next && n != null) has(new RegExp(`\\b${n} enrolled`), 'enrolled'); if (seats) told(new RegExp(`\\b${seats} seats?`), /\d+ seats?/g, 'seats');
       }

@@ -5,8 +5,8 @@ import assert from 'node:assert/strict';
 import { relate, papersIn, signs } from '../../scripts/relations.mjs';
 import { gradedBy } from '../../scripts/graded.mjs';
 import { shortPapers, saysDue, weeklyPapers, placesIn, awayOf } from '../../site/js/lib/says.js';
-import { gate, ownDeadline, firstClass, detectMaterials, asksFor, wayIn } from '../../site/js/lib/bids.js';
-import { yearCatch, timeAsked } from '../../site/js/lib/clinics.js';
+import { gate, ownDeadline, firstClass, detectMaterials, wayIn } from '../../site/js/lib/bids.js';
+import { yearCatch, timeAsked, clinicSays } from '../../site/js/lib/clinics.js';
 
 const course = (title, text, more = {}) => ({ title, text, en: 'limited', ...more });
 /** Relates a small catalog, Torts, Evidence, a clinic with two halves, and the courses given. -> what was found for the first of them. */
@@ -46,8 +46,7 @@ test('small facts: a denied number, day, place or size is none', () => {
   assert.equal(placesIn('Enrollment is not limited to 15 students.'), 0); assert.equal(placesIn('Enrollment is limited to 15 students.'), 15);
   assert.equal(awayOf('No class will meet at the courthouse.'), ''); assert.equal(firstClass('Students on the waitlist need not attend the first class.'), false);
   assert.equal(ownDeadline('Applications will not be accepted if students apply by January 11.', '202701'), null);
-  for (const s of ['Students need not submit a resume.', 'Please do not send a statement of interest.', 'No statement of interest is required.', 'You do not have to submit a transcript.', 'Applicants should not submit a statement or CV.']) { assert.equal(detectMaterials(s), null, s); assert.equal(asksFor(s), '', s); }
-  assert.equal(asksFor('No background is needed, but students should submit a brief statement of interest.'), 'a brief statement of interest');
+  for (const s of ['Students need not submit a resume.', 'Please do not send a statement of interest.', 'No statement of interest is required.', 'You do not have to submit a transcript.', 'Applicants should not submit a statement or CV.']) { assert.equal(detectMaterials(s), null, s); }
 });
 test('whom a class shuts out is never turned around', () => {
   const o = { t: '202701', crn: '1', en: 'clinic', title: 'Aid Clinic' }, third = { profile: { start: '202403' } }, second = { profile: { start: '202503' } }, at = (s, who) => yearCatch({ ...o }, s, who)?.text ?? '';

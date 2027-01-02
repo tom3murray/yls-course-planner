@@ -26,8 +26,10 @@ function usually(l, of, skip) {
   const all = l.filter((x) => of(x) != null && of(x) !== skip), v = most(all.map(of)), t = l.filter((x) => x.t === l[0].t), one = new Set(t.map(of)).size === 1 ? of(t[0]) : null;
   if (skip != null && (l.length - all.length) * 2 > l.length) return { v: skip }; return v != null && all.filter((x) => of(x) === v).length * 2 > all.length ? { v } : { v: null, now: one };
 }
-/** "open to anyone", and the seats of a class. */
+/** "open enrollment", and the seats of a class. */
 export const enrollWords = (en) => ({ clinic: '', first: 'assigned by the school' }[en] ?? (en ? wayWord(en).toLowerCase() : '')), seatsOf = (o, D) => sizeOf(o, D)?.cap ?? null;
+/** The way into a class that needs no asking, for a line of its facts: a first-term class is listed as open, but the school assigns it. '' where a line of its own says it. */
+export const wayFact = (o) => (['first', 'open', 'limited'].includes(entryKind(o)) ? enrollWords(entryKind(o)) : '');
 /** The units of these classes: what more than half of them had, else all that they had: "3 or 4 units", "1 to 3 units". */
 function spanOf(l) {
   const a = l.filter((x) => x.u != null), v = usually(a, units).v; if (v || !a.length) return v; const lo = Math.min(...a.map((x) => x.u)), hi = Math.max(...a.map((x) => x.u2 ?? x.u)); return `${lo} ${hi - lo === 1 && !a.some((x) => x.u2) ? 'or' : 'to'} ${hi} units`;

@@ -1,5 +1,5 @@
 // Writes the address of the site, the page for reports and the name of the coming semester into a copy of the site.  node scripts/address.mjs <site folder>
-// Env: SITE_URL, REPO_URL. site/index.html is the one place that names them, so a fork or a move needs no change of code. What stands there now serves for local use.
+// Env: SITE_URL, REPO_URL. The workflow makes both from the name of the repository. site/index.html holds https://site.invalid/ in their place, so a fork or a move needs no change of any file.
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';

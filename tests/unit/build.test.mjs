@@ -27,6 +27,8 @@ test('a new term becomes next, and the notice and changes are published', async 
   run({ LAST_CHECKED: '2026-03-09T00:00:00Z' });
   core = await read('core.json');
   assert.equal(core.checkedAt, '2026-03-09T00:00:00Z');
+  // another set of required first-term courses: students see the note that Yale has changed what it says
+  const at = '2026-03-09T00:00:00Z'; await writeFile(join(raw, '_status.json'), JSON.stringify({ checkedAt: at, parts: { rules: { at } } })); for (const ok of [1, 0]) { await writeFile(join(root, 'rules.json'), JSON.stringify({ firstCourses: { ok, since: '2026-02-01', says: [] } })); run(); assert.deepEqual((await read('core.json')).rules.more?.since, ok ? undefined : '2026-02-01'); }
 });
 
 test('only full fall and spring terms are planned on; undated exams and per-part times are kept', async (t) => {

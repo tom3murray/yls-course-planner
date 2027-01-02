@@ -18,7 +18,7 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version: 24 }
       - name: Write the page, if the new site answers
-        env: { ADDRESS: '${{ inputs.address }}' }
+        env: { ADDRESS: '${{ inputs.address }}', SITE_URL: "${{ vars.SITE_URL || format('https://{0}.github.io/{1}', github.repository_owner, github.event.repository.name) }}" } # SITE_URL: the address here, as in site.yml
         run: node scripts/moved.mjs "$ADDRESS" "$RUNNER_TEMP/out" --live
       - uses: actions/upload-pages-artifact@v5
         with: { path: '${{ runner.temp }}/out' }

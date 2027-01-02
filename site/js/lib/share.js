@@ -3,14 +3,15 @@
 // Links and files are kept for years. Every kind that was ever made must open for ever (tests/unit/oldlinks.test.mjs), so a field is only ever added, at the end and optional. What an older page could not read gets a new first digit, letter or FORMAT, and is then called newer, never damaged.
 import { cleanCredit, migrate } from './store.js';
 
-const MAX_TEXT = 2e7, MAX_SHARE = 60000, MAX_BACKUP = 150000, MAX_CLASSES = 200; // far above anything real. They only stop a file or a link that was made to fill the memory
+// All of these are far above anything real. They only stop a file or a link that was made to fill the memory or the storage, or to keep the browser busy.
+const MAX_TEXT = 2e7, MAX_LINK_TEXT = 1e6, MAX_SHARE = 60000, MAX_BACKUP = 150000, MAX_CLASSES = 200, MAX_ROWS = 100, MAX_TERMS = 40, MAX_ROOM = 300, MAX_LISTS = 60; // LINK_TEXT: a link unpacked. ROWS: of one term. ROOM: "Want to take". LISTS: schedules of a term, versions of the plan
 const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 const moment = (x) => Number.isFinite(x) && x > 1.7e12 && x < 4.1e12; // when a copy was last changed. A link or file from before January 2027 does not say. Never compared with this device's clock, which may be the one that is wrong
 const term = (x) => typeof x === 'string' && /^20\d\d0[1-3]$/.test(x);
 const crn = (x) => typeof x === 'string' && /^\d{3,12}$/.test(x);
 const gid = (x) => typeof x === 'string' && /^[\w.&-]{1,160}$/.test(x) && !BAD.has(x);
 const str = (x, n) => (typeof x === 'string' ? x.slice(0, n) : '');
-const BAD = new Set(['__proto__', 'constructor', 'prototype']);
+const BAD = new Set(['__proto__', 'constructor', 'prototype', 'toString', 'valueOf']); // the last two: a page would stop on reading such a value as text
 const KINDS = ['class', 'research', 'reading', 'group', 'student', 'outside', 'field', 'language', 'visit'];
 const TAGS = ['saw', 'sp', 'pr', 'exp'];
 
@@ -27,15 +28,15 @@ function entry(e, own) { // own: the student's own backup, kept whole. Else for 
   if (str(e.prof, 80).trim()) out.prof = str(e.prof, 80);
   return out.g || out.custom ? out : null;
 }
-const KNOWN = { g: (x) => x === null || (typeof x === 'string' && !BAD.has(x)), crn, u: Number.isFinite, custom: (x) => typeof x === 'string', prof: (x) => typeof x === 'string', tag: (x) => /^\w{1,20}$/.test(x), gr: (x) => /^\w{1,20}$/.test(x), kind: (x) => /^\w{1,20}$/.test(x) };
+const KNOWN = { g: (x) => x === null || (typeof x === 'string' && !BAD.has(x)), crn, u: (x) => x === null || (Number.isFinite(x) && x >= 0 && x <= 99), custom: (x) => typeof x === 'string', prof: (x) => typeof x === 'string', tag: (x) => /^\w{1,20}$/.test(x), gr: (x) => /^\w{1,20}$/.test(x), kind: (x) => /^\w{1,20}$/.test(x) };
 /** An entry of the student's own copy: whole, also with fields and words of a later version. Only a known field of the wrong type goes. */
 const mine = (e) => { const out = Object.fromEntries(Object.entries(e).filter(([k, v]) => !Object.hasOwn(KNOWN, k) || ((typeof v !== 'object' || v === null) && KNOWN[k](v)))); return out.g || (out.custom ?? '').trim() ? out : null; };
 const want = (e) => { const x = entry(e); return x && ['fall', 'spring', 'either'].includes(e.season) ? { ...x, season: e.season } : x; }; // a course without a year
 export function cleanPlan(plan, own) {
   const out = {};
-  for (const [t, list] of Object.entries(isObj(plan) ? plan : {})) {
-    if (!term(t) || !Array.isArray(list)) continue;
-    const l = list.map((e) => entry(e, own)).filter(Boolean);
+  for (const [t, list] of Object.entries(isObj(plan) ? plan : {}).filter(([t]) => term(t)).slice(-MAX_TERMS)) {
+    if (!Array.isArray(list)) continue;
+    const l = list.slice(0, MAX_ROWS).map((e) => entry(e, own)).filter(Boolean);
     if (l.length || own) out[t] = l;
   }
   return out;
@@ -82,7 +83,7 @@ function unpack(a) {
     if (!isObj(a[3])) return null;
     const raw = Object.fromEntries(Object.entries(a[3]).map(([t, l]) => [t, unrow(l)]));
     const plan = cleanPlan(raw), open = isObj(a[9]) ? cleanPlan(Object.fromEntries(Object.entries(a[9]).map(([t, l]) => [t, unrow(l)]))) : {}; for (const t in open) plan[t] = [...(plan[t] ?? []), ...open[t].map((e) => ({ ...e, ask: 1 }))];
-    const room = (Array.isArray(a[6]) ? a[6] : []).map((x) => Array.isArray(x) && want({ ...unrow([x])[0], season: x[7] })).filter(Boolean);
+    const room = (Array.isArray(a[6]) ? a[6].slice(0, MAX_ROOM) : []).map((x) => Array.isArray(x) && want({ ...unrow([x])[0], season: x[7] })).filter(Boolean);
     return Object.keys(plan).length || room.length ? { kind: 'plan', start: term(a[1]) ? a[1] : null, grad: term(a[2]) ? a[2] : null, plan, ...(str(a[4], 40) && { name: str(a[4], 40) }), ...(isObj(a[5]) && facts(a[5]) && { profile: facts(a[5]) }), ...(room.length && { room }), ...(by(a[7]) && { by: by(a[7]) }), ...(day(a[8]) && { on: a[8] }), ...(term(a[10]) && { next: a[10] }) } : null;
   }
   if (a[0] === 'b') { if (later(a[1], a[2])) return NEWER; const state = sanitizeState(a[1], !a[2]); return state && { kind: 'backup', state, ...(moment(a[3]) && { at: a[3] }) }; }
@@ -113,7 +114,7 @@ export async function encodeShare(obj) {
 // Made by a later version of this site, in a way that this one cannot read. Nobody is to be told that it is damaged.
 const NEWER = { kind: 'newer' }, later = (state, format) => state?.v > 1 || format > FORMAT;
 /** A browser that cannot unpack, or not this kind, does it in plain JavaScript. */
-const unzip = async (bytes) => { try { return await pipe(bytes, new DecompressionStream('deflate-raw'), MAX_TEXT); } catch { return (await import('./inflate.js')).inflate(bytes, MAX_TEXT); } };
+const unzip = async (bytes) => { try { return await pipe(bytes, new DecompressionStream('deflate-raw'), MAX_LINK_TEXT); } catch { return (await import('./inflate.js')).inflate(bytes, MAX_LINK_TEXT); } };
 // -> object, {kind: 'newer'}, or null for anything damaged, oversized or unrecognised.
 export async function decodeShare(s) {
   try {
@@ -139,12 +140,13 @@ function plain(x, depth = 0) {
 // Turns untrusted JSON into a safe state object, or null if it is not planner data at all. What is saved here is repaired the same way (migrate in store.js). A file from elsewhere is also checked where the pages take a type for granted.
 export function sanitizeState(s, old) { // old: made before backups kept `live`
   if (!isObj(s) || s.v !== 1) return null;
-  if (Array.isArray(s.plans?.list) && s.plans.list.length > 60) return null; // nobody has: made to keep the browser busy
-  const x = plain(s), crns = (l) => (Array.isArray(l) ? l.filter(crn) : undefined), set = (o, k, v) => { if (k in o) v === undefined ? delete o[k] : (o[k] = v); };
+  if (Array.isArray(s.plans?.list) && s.plans.list.length > MAX_LISTS) return null; // nobody has: made to keep the browser busy
+  const x = plain(s), crns = (l) => (Array.isArray(l) ? l.filter(crn).slice(0, MAX_ROWS) : undefined), set = (o, k, v) => { if (k in o) v === undefined ? delete o[k] : (o[k] = v); };
   for (const k of ['interest', 'notes']) for (const g of Object.keys(isObj(x[k]) ? x[k] : {})) if (!g.trim()) delete x[k][g];
-  for (const t of Object.values(isObj(x.sched) ? x.sched : {})) for (const l of Array.isArray(t?.list) ? t.list : []) if (isObj(l)) { set(l, 'out', crns(l.out)); set(l, 'paper', crns(l.paper)); set(l, 'backup', isObj(l.backup) ? Object.fromEntries(Object.entries(l.backup).filter(([a, b]) => crn(a) && crn(b))) : undefined); }
+  for (const t of Object.values(isObj(x.sched) ? x.sched : {})) for (const l of Array.isArray(t?.list) ? (t.list = t.list.slice(0, MAX_LISTS)) : []) if (isObj(l)) { if (Array.isArray(l.picks)) l.picks = l.picks.slice(0, MAX_ROWS); set(l, 'out', crns(l.out)); set(l, 'paper', crns(l.paper)); set(l, 'backup', isObj(l.backup) ? Object.fromEntries(Object.entries(l.backup).filter(([a, b]) => crn(a) && crn(b))) : undefined); }
   for (const b of Object.values(isObj(x.bids) ? x.bids : {})) if (isObj(b)) for (const k of ['order', 'done', 'skip', 'status', 'swap']) set(b, k, isObj(b[k]) ? b[k] : undefined);
   if (isObj(x.profile)) set(x.profile, 'solo', isObj(x.profile.solo) && term(x.profile.solo.grad) ? { ...x.profile.solo, away: (Array.isArray(x.profile.solo.away) ? x.profile.solo.away : []).filter(term) } : undefined);
+  for (const w of [x.prefs, ...(Array.isArray(x.plans?.list) ? x.plans.list.map((p) => p?.want) : [])]) if (Array.isArray(w?.room)) w.room = w.room.slice(0, MAX_ROOM);
   if (isObj(x.plan)) x.plan = cleanPlan(x.plan, true); if (Array.isArray(x.plans?.list)) for (const p of x.plans.list) if (isObj(p?.plan)) p.plan = cleanPlan(p.plan, true);
   const out = migrate(x);
   // The last term with a schedule was next semester then. A section in its plan had been on the schedule, so it counts only if it still is.
@@ -152,6 +154,8 @@ export function sanitizeState(s, old) { // old: made before backups kept `live`
   if (next) for (const p of out.plans.list) for (const e of p.plan[next] ?? []) if (e.crn) e.live = 1;
   return out;
 }
+/** A term a student here can have anything in. Nobody plans more than ten years ahead. next: the coming one. */
+export const inReach = (t, next) => t >= '200001' && t <= `${+next.slice(0, 4) + 10}03`;
 export const BACKUP_APP = 'yls-course-planner', FORMAT = 2;
 export const makeBackup = (state, now = new Date(), at = 0) => JSON.stringify({ app: BACKUP_APP, format: FORMAT, saved: now.toISOString(), ...(at && { changed: at }), state }, null, 1);
 /** -> {state, saved, at?}, {newer: true}, or null for what is no backup of this site. */

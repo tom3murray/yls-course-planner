@@ -11,7 +11,7 @@ import { reqsSheet } from '../components/reqssheet.js';
 import { loadDesc } from '../lib/data.js';
 import { edit, entriesOf, settle } from '../lib/nextterm.js';
 import { otherHalf, wholeOf } from '../lib/filters.js';
-import { decodeShare } from '../lib/share.js';
+import { decodeShare, inReach } from '../lib/share.js';
 import { nameAll } from '../lib/lacks.js';
 import { tidily } from '../lib/copied.js';
 import { keepFriend } from '../lib/friend.js';
@@ -58,6 +58,7 @@ export async function mount(el, { D, store, params }) {
     mountIn(el, h('div.page.shared', h('h1', 'This link could not be opened'), h('p', 'It may have been cut off when it was copied. Ask your classmate to send it again, or plan your own schedule.'), h('a.btn.primary', { href: '#/' }, 'Open my schedule')));
     return;
   }
+  for (const t in data.plan) if (!inReach(t, D.next)) delete data.plan[t]; if (data.grad && !inReach(data.grad, D.next)) data.grad = null;
   await nameAll(D, [...Object.values(data.plan ?? {}).flat(), ...(data.room ?? [])].map((e) => !e.custom && e.g).concat(Object.values(data.ids ?? {})), data.kind === 'schedule' ? [data.term] : Object.keys(data.plan)); // with the classes of the terms that the course list no longer goes back to
   for (const t in data.plan) if (t >= D.next) data.plan[t] = data.plan[t].map(({ ask, ...e }) => e); // this page has an older course list, on which that term is still ahead
   if (data.plan) { const to = (g) => D.group.get(g)?.id, now = (n) => D.named.get(n); for (const t in data.plan) data.plan[t] = renamed(data.plan[t], to, now); if (data.room) data.room = renamed(data.room, to, now); }
@@ -86,9 +87,9 @@ function schedule(el, { D, store: own_, data, link, mark }) {
     const listed = D.term.has(term), ahead = !listed && !over; mountIn(el, h('div.page.shared', madeBy(), h('h1', listed ? 'These classes are not in the catalog' : `${data.by ? whose(data.by) : 'Shared'} ${L} schedule`), data.on && h('p', asOf(data)),
       h('p', ahead ? `This page does not have the classes of ${L} yet. Reload it to see whether they are out.` : listed ? `The link lists classes for ${L} that the planner does not have. They may have been cancelled.` : `${L} is over, and this site no longer has its course list.${names.length ? '' : ` The link has ${gone} ${gone === 1 ? 'class' : 'classes'}, without their names.`}`),
       names.length > 0 && h('ul', names.map((x) => h('li', x))), h('div.row', ahead && h('button.btn.primary', { type: 'button', onClick: () => location.reload() }, 'Reload'), h('a.btn', { href: '#/' }, 'Open my schedule')))); return; }
-  const chosen = Object.entries(data.units ?? {}).map(([crn, u]) => ({ crn, u })), t = totals(withUnits(list, chosen)), [total, aside] = unitLine(t), rows = asLines(byExam(list), D), when = [list.length > 0 && workLine(list, true, data.paper), examPeriod(list, data.paper), ...examDays(list.filter((o) => !data.paper?.includes(o.crn))).filter((x) => !/same time/.test(x))].filter(Boolean).join('. '), wide = matchMedia('(min-width:1000px)');
+  const chosen = Object.entries(data.units ?? {}).map(([crn, u]) => ({ crn, u })), t = totals(withUnits(list, chosen)), [total, aside] = unitLine(t), rows = asLines(byExam(list), D), when = [list.length > 0 && workLine(list, true, data.paper), examPeriod(list, data.paper), ...examDays(list, data.paper).filter((x) => !/same time/.test(x))].filter(Boolean).join('. '), wide = matchMedia('(min-width:1000px)');
   // What is wrong with it, in the words of the owner's own page: two classes that clash in class, in the exam or in both.
-  const clashes = clashPairs(list, (o) => brief(o.title)).map((x) => x.text);
+  const clashes = clashPairs(list, (o) => brief(o.title), data.paper).map((x) => x.text);
   const wk = week({ offerings: list, onPick: (o) => openOffering(o, { D, store: own_, look: preview }) });
   const fit = () => wk.set({ fill: wide.matches ? innerHeight - wk.el.getBoundingClientRect().top - scrollY - 150 : 0 });
   // Each class has the button that it has in Courses, and says before the press what speaks against it. Nobody has to take all of them.
@@ -99,7 +100,7 @@ function schedule(el, { D, store: own_, data, link, mark }) {
     return () => { const has = (x) => store.picksOf(term).includes(x.crn), half = f && has(o) !== has(f), own = has(o) && !half && before.has(o.crn); yours.hidden = !own; btn.hidden = own; paintAdd(btn, half && has(o) ? f : o, store, name, false, swapFor(o, ctx)); const l = (says?.notesOf(o, ctx) ?? []).filter((x) => !x.full && !['pair', 'noexp'].includes(x.k)); note.textContent = l.map((x) => x.text).join('. '); note.classList.toggle('is-clash', l.some((x) => x.k === 'clash')); };
   };
   let paints = []; const paint = () => paints.forEach((f) => f());
-  const drawTable = () => { const at = table.contains(document.activeElement) && document.activeElement.dataset.f; mountIn(table, classTable(byExam(list), { D, store, tones: tones(list), chosen, look: preview, label: 'Classes', step: (o) => data.paper?.includes(o.crn) && h('span.is-advice', 'Takes the paper, not the exam') })); const li = table.querySelectorAll('li'); paints = open && !twin ? rows.map((o, i) => adder(o, li[i])) : []; paint(); if (preview) lookOnly(table); if (at) table.querySelector(`[data-f="${at}"]`)?.focus({ preventScroll: true }); };
+  const drawTable = () => { const at = table.contains(document.activeElement) && document.activeElement.dataset.f; mountIn(table, classTable(byExam(list), { D, store, tones: tones(list), chosen, paper: data.paper, look: preview, label: 'Classes', step: (o) => data.paper?.includes(o.crn) && h('span.is-advice', 'Takes the paper, not the exam') })); const li = table.querySelectorAll('li'); paints = open && !twin ? rows.map((o, i) => adder(o, li[i])) : []; paint(); if (preview) lookOnly(table); if (at) table.querySelector(`[data-f="${at}"]`)?.focus({ preventScroll: true }); };
   const head = h('div.next-acts'), bare = !store.schedOf(term).list.some((x) => x.picks.length);
   const lines = (l) => asLines(l, D).map((o) => (l.some((y) => y !== o && otherHalf(o, D) === y) ? wholeOf(o, D) : o)); // a clinic with its fieldwork is one class
   const same = () => store.schedOf(term).list.findIndex((x) => key(x.picks) === this_);

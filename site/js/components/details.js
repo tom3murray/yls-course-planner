@@ -9,24 +9,26 @@ import { ranWords, recordOf } from '../lib/record.js';
 import { yearWords } from '../lib/regular.js';
 import { yearUnits } from '../lib/planops.js';
 import { lineOf, wholeOf } from '../lib/filters.js';
-import { asksFor, wayIn, bidsOf } from '../lib/bids.js';
+import { wayIn, bidsOf } from '../lib/bids.js';
 import { clinicSays } from '../lib/clinics.js';
 import { choosesDay, clashesWith, examIssues, isOral, isRemote } from '../lib/schedule.js';
 import { SAYS, honorsTerm, term } from './term.js';
 import { profLinks, picksIn, nameOf, wantSizes, toggle, paintAdd, unitPick, examLine, hasExam, swapFor } from './offer.js';
-import { placesIn, saysDue, SEATS_150, shortPapers, weeklyPapers } from '../lib/says.js';
+import { PLACES, placesIn, quoteOf, saysDue, SEND, SEATS_150, shortPapers, weeklyPapers } from '../lib/says.js';
 import { catchesOf, entryKind, entryWord, notesOf, wayOf } from '../lib/catches.js';
 
 // What else to know about an exam, in plain words. The catalog's own labels ("Scheduled EBB Blocked") explain nothing.
 const examHow = (o) => [choosesDay(o) && !o.ex && 'you choose the day', isRemote(o) && 'taken remotely', isOral(o) && 'oral exam'].filter(Boolean).map((x) => ', ' + x).join('');
+/** What we did not find is said of our search, and never of Yale: a description may say it in words that we do not know. */
+const gap = (text) => (String(text ?? '').trim() ? 'Not found in the description' : 'Not posted');
 /** What the catalog leaves open about an exam, said here once. text: the description, which now and then says it. */
 const examRest = (o, text) => { const t = String(text ?? '').replace(/<[^>]+>/g, ' '), hours = o.ex?.h > 0 && o.ex.h <= 12 && String(o.ex.h).replace('.5', '½'); // some entries give the whole window as the length
-  return /\b(hours?|take-?home|open[- ]book|closed[- ]book|in-class)[^.]{0,60}\bexam|\bexam(ination)?\b[^.]{0,60}\b(hours?|take-?home|open[- ]book|closed[- ]book|in class)\b/i.test(t) ? 'The description says more about it' : hours ? `${o.ex.also ? 'The last exam takes ' : ''}${hours} hours. Not posted: open book or not` : 'Not posted: its length, open book or not'; };
+  return /\b(hours?|take[- ]?home|open[- ]book|closed[- ]book|in-class)[^.]{0,60}\bexam|\bexam(ination)?\b[^.]{0,60}\b(hours?|take[- ]?home|open[- ]book|closed[- ]book|in class)\b/i.test(t) ? 'The description says more about it' : hours ? `${o.ex.also ? 'The last exam takes ' : ''}${hours} hours. ${gap(text)}: open book or not` : `${gap(text)}: its length, open book or not`; };
 /** The same for a paper: its due date, which the catalog has no field for. */
-const paperRest = (o, text) => { const many = /short|response/i.test(o.ev) && !/^exam/i.test(o.ev), all = many && /week$/.test(shortPapers(text)); return all ? '' : !many && weeklyPapers(text) ? 'The description asks for weekly response papers' : saysDue(text) ? `The description says more about when ${many ? 'they are' : 'it is'} due` : `Not posted: ${many ? 'when they are' : 'when it is'} due`; };
+const paperRest = (o, text) => { const many = /short|response/i.test(o.ev) && !/^exam/i.test(o.ev), all = many && /week$/.test(shortPapers(text)); return all ? '' : !many && weeklyPapers(text) ? 'The description asks for weekly response papers' : saysDue(text) ? `The description says more about when ${many ? 'they are' : 'it is'} due` : `${gap(text)}: ${many ? 'when they are' : 'when it is'} due`; };
 /** Who can enroll, how many seats there are in all, and what one sends along. seats: a number, or nothing. html: the description, while one can still ask. text: the description, which now and then has another number. When and whom to ask stands above (wayIn in lib/bids.js). */
-const enrollLine = (o, seats, next, html, text) => { const how = next && o.en === 'clinic' ? '' : o.en === 'permission' ? 'Needs the professor’s permission' : entryWord(o), asks = html && asksFor(html), says = seats && placesIn(text);
-  return [[how, seats && `${seats}${o.en === 'limited' ? '' : seats === 1 ? ' seat' : ' seats'} in all${says && says !== seats ? `, but the description says up to ${says} students` : ''}`].filter(Boolean).join(', '), asks && `Asks for ${asks}`].filter(Boolean).join('. '); };
+const enrollLine = (o, seats, next, html, text) => { const how = next && o.en === 'clinic' ? '' : o.en === 'permission' ? 'Needs the professor’s permission' : entryWord(o), asks = html && quoteOf(html, SEND), says = seats && placesIn(text);
+  return [[how, seats && `${seats}${o.en === 'limited' ? '' : seats === 1 ? ' seat' : ' seats'} in all`].filter(Boolean).join(', '), says && says !== seats && `The description says ${quoteOf(text, PLACES)}`, asks && `To apply: ${asks}`].filter(Boolean).join('. '); };
 const TASKS = { Exam: 'an exam', Paper: 'a paper', 'Exam and paper': 'an exam and a paper', 'Exam or paper': 'an exam or a paper', 'Exam and short papers': 'an exam and short papers', 'Short papers': 'short papers' };
 /** The latest class of the same professor, when it asked for something else: exam or paper. null otherwise. */
 const wasOther = (o, last, D) => (last && D.byTerm.get(last.term)?.find((x) => x.g === o.g && x.prof.some((n) => o.prof.includes(n)) && ![workWords(o), 'None'].includes(workWords(x)))) || null;
@@ -34,7 +36,7 @@ const PAPERS = /\b(?:write|submit|complete)\b[^.]{0,200}\bpapers?\b|\breflection
 /** Where the description says more than the catalog's own field for exam or paper, both. '' otherwise. */
 export const bothSay = (o) => { const was = inMap(TASKS, workWords({ ev: o.evc })), now = inMap(TASKS, workWords(o)) ?? workWords(o).toLowerCase(); return !('evc' in o) ? '' : was ? `The catalog lists ${was}, its description ${now}` : `Only its description names ${now}`; };
 /** Exam or paper in one line, with what the catalog leaves open and what changed. due: say that of a paper too, in a class still ahead. */
-export const workLine = (o, was, text, due) => { const few = /short|response/i.test(o.ev) && shortPapers(text), exam = hasExam(o) && text !== null && examRest(o, text), paper = due && /paper/i.test(o.ev) && text !== null && paperRest(o, text), same = exam && /Not posted:/.test(exam) && /Not posted:/.test(paper);
+export const workLine = (o, was, text, due) => { const few = /short|response/i.test(o.ev) && shortPapers(text), exam = hasExam(o) && text !== null && examRest(o, text), paper = due && /paper/i.test(o.ev) && text !== null && paperRest(o, text), same = exam && exam.includes(`${gap(text)}:`) && String(paper).includes(`${gap(text)}:`);
   return [`${examLine(o, { how: examHow })}${few && !hasExam(o) ? `: ${few}` : ''}${!hasExam(o) && workWords(o) === 'None' ? (o.wk ? ', but the description names other graded work' : PAPERS.test(String(text ?? '').replace(/<[^>]+>/g, ' ')) ? ', but the description mentions papers' : '') : ''}`, bothSay(o), was && `In ${termLabel(was.t)} it had ${inMap(TASKS, workWords(was)) ?? workWords(was).toLowerCase()}`, few && hasExam(o) && `Short papers: ${few}`, same ? `${exam}, and ${/short|response/i.test(o.ev) ? 'when the papers are due' : 'when the paper is due'}` : exam, !same && paper].filter(Boolean).join('. '); };
 /** How often it runs: whether it can wait. */
 const again = (g, o, D) => { const t = o.yl || !g ? '' : ranWords(g, D, true); return t && !g.since && new Set(recordOf(g, D).map((x) => x.t)).size < 2 ? `Not offered before in our records, which start in ${D.terms[0].label}` : t; };
