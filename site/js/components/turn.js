@@ -2,13 +2,13 @@
 // before: that the next term is being posted. Once after: what changed and where the old schedule went. Until its exams end: the way back to it.
 import { h } from '../lib/dom.js';
 import { termLabel, yaleDay, andList } from '../lib/format.js';
-import { lastDay } from '../lib/dates.js';
+import { lastDay, termOver } from '../lib/dates.js';
 import { loadAll } from '../lib/data.js';
-import { canceled, sorted, tookIn } from '../lib/store.js';
+import { canceled, isAway, sorted, tookIn } from '../lib/store.js';
 const n = (k, w) => `${k} ${w}${k === 1 ? '' : 'es'}`;
 export { lastDay };
 /** The terms before the one being planned that have a schedule here, the latest first. */
-export const before = (s, D) => Object.keys(s.sched).filter((t) => t < D.next && (s.sched[t].list[s.sched[t].active] ?? s.sched[t].list[0]).picks.length).sort().reverse();
+export const before = (s, D) => Object.keys(s.sched).filter((t) => t < D.next && !isAway(s, t) && (s.sched[t].list[s.sched[t].active] ?? s.sched[t].list[0]).picks.length).sort().reverse();
 /** What YLS has posted of the semester after this one, in the words of every page that says it. '' without one, and while our list is old (components/age.js): then nobody knows how far it is, and no page moves on by itself. */
 export const soonLine = (D) => { const x = D.freshness?.old ? null : (D.posting ?? []).find((p) => p.code > D.next && !p.code.endsWith('02'));
   return !x ? '' : x.from ? `${x.label} classes are posted. This page moves to them once add/drop ends.` : `YLS is posting ${x.label}: ${n(x.count, 'class')} so far.`; };
@@ -17,7 +17,7 @@ const waited = (s, t, D) => { const x = s.sched[t], m = s.bids[t]?.status ?? {};
 /** -> {moved, old, soon: soonLine()} or null. Pure, for the page and its tests. */
 const dropped = (s, t, D) => { const x = s.sched[t]; return x.list[x.active].picks.filter((c) => canceled({ g: c, crn: c }, t, D)).length; }; // no longer in the catalog
 export function turnOf(s, D, today = yaleDay()) {
-  const [t] = before(s, D), old = t && lastDay(t) >= today ? t : null, was = s.prefs.term, moved = t && was !== D.next && (!was || was < D.next) ? t : null;
+  const [t] = before(s, D), old = t && lastDay(t) >= today ? t : null, was = s.prefs.term, moved = t && !termOver(D.next, today) && was !== D.next && (!was || was < D.next) ? t : null;
   const soon = soonLine(D); return moved || old || soon ? { moved, old, soon } : null;
 }
 export function turnLine({ D, store }) {

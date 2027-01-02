@@ -23,11 +23,28 @@ test('a class on the schedule under an unknown label is asked about, not overloo
 test('the credit/fail window says when Yale has changed the rules', async () => {
   const { ruleNews } = await lib('lib/dates.js'); assert.equal(doubtWords('202503'), ''); Object.assign(ruleNews, { more: { since: '2026-12-01' } }); assert.match(doubtWords('202503'), /^Yale has changed/); Object.assign(ruleNews, { more: undefined });
 });
-test('a class taken off the schedule says by name that it is back in its later term', () => {
+test('a class taken off the schedule says that it is back in its later term', () => {
   const o = D.byTerm.get(N).find((x) => !x.yl && !x.pair && !x.hid && x.u >= 2), later = '202703', has = () => (S.get().plan[later] ?? []).some((e) => e.g === o.g); raw = null; S.replaceAll(S.blank()); S.useCatalog(D); S.update('profile', (x) => { x.profile.start = '202503'; x.profile.grad = '202801'; }); S.update('plan', (x) => { x.plan[later] = [{ g: o.g }]; });
-  S.togglePick(N, o.crn); assert.equal(has(), false); const r = S.togglePick(N, o.crn); assert.equal(has(), true); assert.equal(r.also, `${D.group.get(o.g).title} is back in Fall 2027 of My plan.`);
+  S.togglePick(N, o.crn); assert.equal(has(), false); const r = S.togglePick(N, o.crn); assert.equal(has(), true); assert.equal(r.also, 'What you had planned for Fall 2027 is back in My plan.');
 });
 test('another section of a finished term is a difference between two devices', () => {
   const two = D.groups.map((g) => g.off.filter((o) => o.t < N && !o.pair && !o.yl)).map((l) => l.filter((o) => o.t === l[0]?.t)).find((l) => l.length > 1 && l[0].prof.join() !== l[1].prof.join()), at = (o) => me({ plan: { [o.t]: [{ g: o.g, crn: o.crn }] } });
   assert.match(lacks(at(two[0]), at(two[1]), D).join(), /your professor, units or grading/); assert.deepEqual(lacks(at(two[0]), at(two[0]), D), []);
+});
+test('a semester is ignored everywhere in a search, and words around a number of units are left alone', async () => {
+  assert.deepEqual(s.wantsDesc('sanctions spring'), s.wantsDesc('sanctions')); assert.deepEqual(ids(s.groups('in the fall')).sort(), ids(s.groups('fall')).sort()); assert.ok(s.groups('in the fall').length < 20);
+  const five = s.offerings(N, '5 units'); assert.ok(five.length && five.every((o) => o.u <= 5 && (o.u2 || o.u) >= 5)); for (const q of ['3 or 4 units', 'more than 2 units', 'under 3 units']) assert.ok(s.offerings(N, q).length < 20, q);
+});
+test('a term that still holds a question, or the running one with nothing in it, gives no verdict on the degree', async () => {
+  const P = await lib('lib/planops.js'), { setClock } = await lib('lib/format.js'), { openNeeds } = await lib('lib/needs.js'), on = (d) => { setClock(0, true); setClock(Date.parse(d + 'T17:00:00Z'), true); }, l = D.byTerm.get('202603').filter((o) => !o.pair && !o.yl && !o.hid && o.u === 3).slice(0, 3), all = D.byTerm.get('202603') ? ['202503', '202601', '202603'] : [];
+  const st = (marks) => me({ sched: { 202603: { ...sched(...l.map((o) => o.crn)), g: Object.fromEntries(l.map((o) => [o.crn, o.g])) } }, bids: { 202603: { status: marks } } }); on('2027-01-10');
+  assert.ok(P.notEntered(st({ [l[0].crn]: 'in' }), D).includes('202603'), 'one of three is marked'); assert.ok(!P.notEntered(st(Object.fromEntries(l.map((o) => [o.crn, 'in']))), D).includes('202603'));
+  on('2027-01-10'); assert.ok(!P.notEntered(me(), D).includes(N), 'still to be planned'); on('2027-02-20'); assert.ok(P.notEntered(me(), D).includes(N), 'running, and closed for add/drop'); assert.equal(openNeeds(me(), D).map((p) => p.before + (p.text ?? '')).join(''), 'To see what you still need, add your classes so far.'); on('2027-01-01');
+});
+test('Schedule speaks of no term away, and of no move to a term that is over', async () => {
+  const { before, turnOf } = await lib('components/turn.js'), st = (away = []) => { const x = me({ sched: { 202603: sched('1') } }); x.profile.away = away; x.prefs = { term: '202603' }; return x; };
+  assert.deepEqual([before(st(), D), before(st(['202603']), D)], [['202603'], []]); assert.equal(turnOf(st(), D, '2027-01-10').moved, '202603'); assert.equal(turnOf(st(), D, '2027-06-10')?.moved ?? null, null);
+});
+test('a professor who is listed for the coming term has not been away', async () => {
+  const P = await lib('lib/planops.js'); for (const o of D.byTerm.get(N).filter((x) => x.prof.length === 1 && !x.hid)) assert.doesNotMatch(P.conflict(o.g, '202801', o.prof[0], D)?.short ?? '', /has not taught it in a spring/, o.title);
 });

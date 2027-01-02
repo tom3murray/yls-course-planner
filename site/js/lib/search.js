@@ -231,7 +231,7 @@ function initials(title) {
   return out;
 }
 // What the catalog itself says of a class: how it is finished and how it is graded. These words ask for that, and never for a description that has them. What is left of the search is looked for as always: "tax no exam".
-const FACTS = [...[['1', 'one'], ['2', 'two'], ['3', 'three'], ['4', 'four']].map(([n, w]) => [`u${n}`, new RegExp(`\\b(${n}|${w}) (units?|credits?)\\b`, 'g')]), ['noexam', /\b(no|without( an?)?) (final )?(exams?|finals?)\b/g], ['cf', /(?<!\bnot? )\b(credit( or)? (no credit|fail)|pass fail|cr f|ungraded|not graded|no grades?)\b/g], ['graded', /\b(graded|for a grade|letter grades?|not? (credit|pass) fail)\b/g], ['exam', /(?<!\b(bar|oral|home|take) )\b(final )?exams?\b/g], ['paper', /(?<!\bno )\b(papers?|writing samples?)\b/g]];
+const FACTS = [...[['1', 'one'], ['2', 'two'], ['3', 'three'], ['4', 'four'], ['5', 'five'], ['6', 'six']].map(([n, w]) => [`u${n}`, new RegExp(`(?<!\\b(than|under|over|or|to|least|most|and|\\d) )\\b(${n}|${w}) (units?|credits?)\\b(?! or )`, 'g')]), ['noexam', /\b(no|without( an?)?) (final )?(exams?|finals?)\b/g], ['cf', /(?<!\bnot? )\b(credit( or)? (no credit|fail)|pass fail|cr f|ungraded|not graded|no grades?)\b/g], ['graded', /\b(graded|for a grade|letter grades?|not? (credit|pass) fail)\b/g], ['exam', /(?<!\b(bar|oral|home|take) )\b(final )?exams?\b/g], ['paper', /(?<!\bno )\b(papers?|writing samples?)\b/g]];
 const FACTLESS = /\b(class|classes|courses?|seminars?|only|and|or|with|a|an|but|that|has|have|is|are|grading|option)\b/g;
 /** -> {is: the facts a search asks for, rest: its other words}. */
 export function asks(q) { let rest = norm(q); const is = FACTS.flatMap(([k, re]) => { const t = rest.replace(re, ' '); if (t === rest) return []; rest = t; return [k]; }); return is.length ? { is, rest: rest.replace(FACTLESS, ' ').replace(/ +/g, ' ').trim() } : { is, rest: q }; }
@@ -421,7 +421,7 @@ export function makeSearch(D) {
   globalThis.requestIdleCallback?.(() => { offDocs(); grpDocs(); profDocs(); names(); }, { timeout: 1500 });
 
   const usual = (g) => 6 * Math.max(...SIDES.map((s) => share(record(g, D)[s]))) + 3 * Math.min(1, Math.max(...g.off.slice(-4).map((o) => o.cap ?? 0)) / 80) + (g.off.at(-1).t === D.next ? 1 : 0);
-  const blank = (q) => !norm(q), cut = (q) => String(q ?? '').slice(0, 200); // a pasted page is not a search, and must not freeze this one
+  const blank = (q) => !norm(q), cut = (q) => { q = String(q ?? '').slice(0, 200); const bare = q.replace(/\s+(in\s+)?(the\s+)?(fall|spring)(\s+\d{4})?\s*$/i, ''); return words(norm(bare)).some((w) => !STOP.has(w)) ? bare : q; }; // the page says which semester it lists. And // a pasted page is not a search, and must not freeze this one
   /** Does the record of a class, or of a course over the years, say this? 2 yes, 1 only if the student chooses so or not every time, 0 no. season: as "Add a course" says it, for 'fall', 'spring' or '' for either. */
   function holds(x, k, season) {
     if (/^u\d$/.test(k)) return 2 * (x.off ? x.off.filter((o) => o.t === x.off.at(-1).t) : [x]).some((o) => inUnits(o, +k[1]));
@@ -437,7 +437,6 @@ export function makeSearch(D) {
     const close = new Set(all.length ? all.filter((x) => (l.includes(x) ? far : rest ? near_[1] : far).has(x) || holds(x, k) < 2) : one); near_ = [q, close]; const out = all.length ? all : one; return [...out.filter((x) => !close.has(x)), ...out.filter((x) => close.has(x))];
   }
   function byFact(q, docs, search, season) {
-    const bare = q.replace(/\s+(in\s+)?(the\s+)?(fall|spring)(\s+\d{4})?\s*$/i, ''); if (bare !== q && !blank(bare)) { const l = byFact(bare, docs, search, season); near_ = [q, near_[1]]; return l; } // the page says which semester it lists
     const find = (q) => byRecord(q, docs, search), { is, rest } = asks(q); if (!is.length) return find(q);
     const all = rest ? find(rest) : every(docs);
     const close = new Set(rest ? near_[1] : []), l = all.filter((x) => { const v = Math.min(...is.map((k) => holds(x, k, season))); if (v === 1) close.add(x); return v > 0; });

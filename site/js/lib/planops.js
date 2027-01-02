@@ -9,6 +9,7 @@ import { lastTaught, teachers, teachesHere } from './profhist.js';
 import { sizeOf, sizesOld } from './sizes.js';
 import { isClinic } from './filters.js';
 import { came, firstOf } from './dates.js';
+import { addOver } from './bids.js';
 import { coursesIn } from './relations.js';
 export { canceled, isTransfer, isAway, isVisit, JOINT };
 /** A term is over when its exams are (lib/dates.js). Between the day the site moves on and that day it is running: no longer planned, not finished either. */
@@ -120,8 +121,8 @@ const hasTerm = (state, t) => { const span = termsOf(state); return isHere(state
 export const hasTotal = (s) => !isTransfer(s) && !!s.profile.credit?.units;
 /** Is this term inside that total? It goes through the term before credit.asOf. */
 export const inTotal = (s, t, D) => hasTotal(s) && t < (s.profile.credit.asOf ?? D.next);
-/** Finished terms here with nothing in them, while no total stands for them: nobody can say then what is missing. The first term is known, except a transfer's. */
-export const notEntered = (s, D) => (!s.profile.start ? [] : termsOf(s).filter((t) => t < D.next && !inTotal(s, t, D) && !isAway(s, t) && (isTransfer(s) || t !== s.profile.start) && !effectiveTerm(s, t, D).entries.length));
+/** Terms here that are over, or closed for add/drop, and hold nothing or a question that is still open, while no total stands for them: nobody can say then what is missing. The first term is known, except a transfer's. */
+export const notEntered = (s, D) => (!s.profile.start ? [] : termsOf(s).filter((t) => (t < D.next || (t === D.next && addOver(t))) && !inTotal(s, t, D) && !isAway(s, t) && (isTransfer(s) || t !== s.profile.start) && (!effectiveTerm(s, t, D).entries.length || askedIn(s, t, D).length)));
 /** The second term that a yearlong course in `term` still lacks in the plan, or null. */
 export const lacksTerm = (state, gid, term, D) => { const x = staysOf(state, gid, D).find((y) => y.start === term), t = nextTermCode(term); return x && !x.end && t >= D.next && startsIn(D.group.get(gid), seasonOf(term)) && hasTerm(state, t) ? t : null; };
 /** "Fall 2027", or "Fall 2027 and Spring 2028" for a yearlong course that can start then. */
@@ -189,9 +190,9 @@ export function conflict(gid, when, prof, D, open = [], state = get()) {
   const untried = !r[s].of && r[o].ran > 0; // no such term since the course began: nothing speaks against it
   if (!untried && !lately(r[s])) return answer('season', notIn(r[s]), `${withYears(r[s])}.${r[o].ran && r[s].level !== 'new' ? ` ${withYears(r[o])}.` : ''}`);
   if (!prof) return null; if (lastTaught(prof, D) && !teachesHere(prof, D)) return answer('prof', `${name} has not taught at YLS lately`, `The last class that ${prof} taught at YLS was in ${termLabel(lastTaught(prof, D))}.`);
-  const mine = all.find((x) => x.name === prof)?.terms ?? [], within = (k) => windowOf(k, D).filter((t) => mine.includes(t)); if (untried || within(s).length) return null;
+  const mine = all.find((x) => x.name === prof)?.terms ?? [], within = (k) => windowOf(k, D).filter((t) => mine.includes(t)); if (untried || mine.some((t) => seasonOf(t) === s && t >= (windowOf(s, D)[0] ?? ''))) return null; // also in the term that is being listed
   const there = within(o), others = [...new Set(recordOf(g, D).filter((x) => r[s].terms.includes(x.t)).reverse().flatMap((x) => x.prof))].filter((n) => teachesHere(n, D));
-  return answer('prof', `${name} has not taught it in a ${s} lately`, `${there.length ? `${prof} taught it in ${andList(there.map(termLabel))}` : mine.length ? `${prof} last taught it in ${termLabel(mine.at(-1))}` : `Our record has no class of this course with ${prof}`}.${others.length ? ` In ${s} it was taught by ${surnames(others)}.` : ''}`);
+  return answer('prof', `${name} has not taught it in a ${s} lately`, `${there.length ? `${prof} taught it in ${andList(there.map(termLabel))}` : mine.length ? `The catalog last lists ${prof} with it in ${termLabel(mine.at(-1))}` : `Our record has no class of this course with ${prof}`}.${others.length ? ` In ${s} it was taught by ${surnames(others)}.` : ''}`);
 }
 /** For a coming term that is not posted: the plain fact where the record of this season is thin, and nothing else speaks against it: {short, long}, else null. "Ran 2 of the last 4 falls", or "First listed here in Fall 2026". */
 export function unsureIn(gid, term, D, state = get()) {
