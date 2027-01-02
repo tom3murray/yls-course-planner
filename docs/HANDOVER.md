@@ -37,7 +37,7 @@ If the owner cannot be reached: press **Fork**, keep the name, tick **Issues** u
 - **Someone without a GitHub account wants to write to you.** They can read **Issues** but not write there, and the site names no other way. Make a mailbox for the site, not your own, that both of you can open. Put it in the first lines of `README.md`, and ask Claude Code to show it under **About this site**.
 
 ## When a degree rule changes
-The note names the rule and Yale's page, with the sentence as it was and as it is now. Open the page first.
+The note names the rule and Yale's page, with the sentence as it was and as it is now. It also gives any other sentence about the degree that is new or changed, since that may be a requirement the site does not know. Open the page first.
 
 1. Open `data/degree-rules.json` and press the pencil. The first lines explain the file.
 2. Changed for everyone: change the number after `"is"`. Changed for new classes only: add a second entry, as in the examples there. Students who started earlier keep the old number. Nothing to change, or a rule without a number: the note says what to do.

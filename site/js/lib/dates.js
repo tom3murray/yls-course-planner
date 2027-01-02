@@ -4,7 +4,7 @@ import { seasonOf, termLabel, yaleDay } from './format.js';
 export const TERM_DATES = {};
 /** "Last day to change grading mode for any course or clinic", from the registrar. A term that is not here has no date posted that we know. */
 export const GRADING_DAYS = {};
-/** Degree rules that Yale's pages no longer state the way we know them: [{what, page, see, since}], and when the pages were last read. */
+/** Degree rules that Yale's pages no longer state the way we know them: [{what, page, see, since}], and when the pages were last read. more: {since, see}, when the Bulletin says something about the degree that none of our rules covers. */
 export const ruleNews = { at: null, changed: [] };
 /** enroll: {term: {bidding, adddrop}}, first and last day of each. usual: the same by season, as month and day of the newest year we know. degree: the degree rules, for lib/degree.js, which the first page does without. */
 export const came = { degree: null, enroll: {}, usual: {}, first: {} };

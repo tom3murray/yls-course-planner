@@ -89,3 +89,26 @@ export function tellRule(id, r) {
   const [page, what, , keys, todo] = RULES[id], p = PAGES[page], says = r.says ?? [], all = r.now ?? [], facts = new Set(says.map(factsOf)), fresh = all.filter((s) => !facts.has(factsOf(s))), now = fresh.length ? fresh : all.filter((s) => !says.includes(s)), before = now.length ? [...new Set(now.map((s) => says.reduce((b, x) => (alike(s, x) > alike(s, b) ? x : b), says[0] ?? '')))].filter(Boolean) : says;
   return `Since ${r.since}, ${p.name} (${p.see}) no longer says it the way we know it: ${what}. ${now.length || !all.length ? `Before: ${before.length ? quote(before) : 'not known'}. Now: ${now.length ? quote(now) : 'this sentence is gone'}.` : `It says: ${quote(all)}. That is not the number in data/degree-rules.json.`} ${todo ?? `If the number changed, change ${keys.map((k) => `"${k}"`).join(' or ')} in data/degree-rules.json, as its first lines explain.`}`;
 }
+
+// ---- what none of the rules above foresees: every sentence of the J.D. part that lays down something about the degree
+const LAYS = /\b(must|shall|requires?|required|requirements?|at least|at most|(?:no|not) (?:more|fewer|less) than|minimum|maximum|may not|deadline|no later than|limited to|cannot)\b/i, DEGREE = /\b(graduat\w*|degree|units?|credit hours?|penultimate|supervised analytic|substantial paper|writing requirements?|experiential|ungraded|certif\w*|professional responsibility|cross-cultural)\b|\b(?:must|shall|required to) (?:also |successfully |satisfactorily )*(?:complete|take|pass)\b/i;
+const ASIDE = /\b(leave of absence|medical leave|withdraw\w*|military|readmi\w*|readmission|joint[- ]degree|transfer students?|ph\.d|ll\.m|j\.s\.d|m\.s\.l|tuition|new york|bar exam\w*|master|submitted to|syllabus|transcripts?)/i, MONTHS = /\b(january|february|march|april|may(?= \d)|june|july|august|september|october|november|december)\b/g;
+/** A sentence as we keep it: how it begins, its facts with its months and the length of its list, and its words in alphabetical order. The text itself stays with Yale. */
+const print = (s) => ({ s: s.split(' ').slice(0, 9).join(' '), f: [factsOf(s), ...new Set(s.toLowerCase().match(MONTHS) ?? []), `list ${(s.match(/\((?:\d|[a-h])\)/g) ?? []).length}`].join(' ').trim(), w: [...words(s)].sort().join(' ') });
+const near = (a, b) => { const x = new Set(a.w.split(' ')), y = b.w.split(' '); return (2 * y.filter((w) => x.has(w)).length) / (x.size + y.length || 1); };
+export const degreeSentences = (text) => [...new Set(sentences(aboutJD(text)).filter((s) => LAYS.test(s) && DEGREE.test(s) && !ASIDE.test(s)))];
+/** text: the Bulletin as it is today. prev: {ok, says: [print], since?, now?: [sentences], gone?: [beginnings]}. -> the same for today. New words alone are no difference; a new, a missing or a changed sentence is. */
+export function watchDegree(text, prev, day, file = FILE) {
+  const all = text ? degreeSentences(text) : []; if (all.length < 10) return prev; // not the page we know
+  const now = all.map((t) => ({ t, ...print(t) })), learned = { ok: 1, says: now.map(({ t, ...p }) => p) }; if (!prev?.says?.length || (!prev.ok && file.compared?.is >= prev.since && file.compared.is <= day)) return learned;
+  const known = new Set(prev.says.flatMap((p) => p.w.split(' '))), left = new Set(prev.says), open = [], fresh = [];
+  for (const n of now) { const p = [...left].find((x) => x.w === n.w && x.f === n.f); if (p) left.delete(p); else open.push(n); }
+  for (const n of open) { const p = [...left].filter((x) => x.f === n.f && near(x, n) > 0.6).sort((a, b) => near(b, n) - near(a, n))[0]; if (p && n.w.split(' ').filter((w) => !known.has(w)).length < 3) left.delete(p); else fresh.push(n); }
+  if (!fresh.length && !left.size) return learned;
+  return { ok: 0, since: prev.since ?? day, says: prev.says, now: fresh.map((n) => n.t), gone: [...left].map((p) => p.s) };
+}
+/** For the owner: each new sentence beside the one it seems to replace. */
+export function tellDegree(r, told = []) {
+  const now = r.now.filter((t) => !told.includes(t)), p = PAGES.bulletin; if (!now.length && !r.gone.length) return '';
+  return `Since ${r.since}, ${p.name} (${p.see}) says something about the degree that the website has not seen before. ${now.length ? `New or changed: ${quote(now.slice(0, 12))}${now.length > 12 ? ` and ${now.length - 12} more` : ''}. ` : ''}${r.gone.length ? `No longer there, or changed, are the sentences that began: ${quote(r.gone.slice(0, 12))}${r.gone.length > 12 ? ` and ${r.gone.length - 12} more` : ''}. ` : ''}If one of them is a requirement the website does not count, add it under "added" in data/degree-rules.json, as its first lines explain. If nothing matters to students, only put today's date under "compared" there.`;
+}

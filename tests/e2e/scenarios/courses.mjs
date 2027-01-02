@@ -175,7 +175,7 @@ export default {
     for (const width of [1440, 390]) {
       const s = await t.open({ width, height: 844 }), p = s.page; await s.goto('courses'); const rows = () => p.locator('.vlist-row').evaluateAll((l) => l.map((r) => ({ head: r.querySelector('.cpart')?.firstChild.textContent, n: +r.querySelector('.cpart .cnum')?.textContent, id: r.querySelector('.crow')?.dataset.gid, rare: !!r.querySelector('.is-rare'), facts: r.querySelector('h2+p')?.textContent })));
       await p.waitForFunction(() => document.querySelectorAll('.crow').length > 500); let l = await rows(); const heads = l.filter((x) => x.head).map((x) => x.head);
-      assert.deepEqual(heads.slice(0, 4), ['Most taken', 'More classes that ran every or most of the last 4 years', 'Ran less often in the last 4 years, or new', 'Clinics']); const at = heads.slice(0, 4).map((x) => l.findIndex((y) => y.head === x));
+      assert.deepEqual(heads.slice(0, 4), ['Most taken', 'More classes that ran every or most years', 'Ran less often, or too new to tell', 'Clinics']); const at = heads.slice(0, 4).map((x) => l.findIndex((y) => y.head === x));
       for (let i = 0; i < 3; i++) { const part = l.slice(at[i] + 1, at[i + 1]); assert.equal(part.length, l[at[i]].n); assert.ok(part.every((x) => x.rare === (i === 2)), heads[i]); } assert.ok(l[at[0]].n < 50, 'few enough to read'); assert.match(await p.locator('.cpart').first().innerText(), /50 or more students a year/);
       assert.equal(l.find((x) => x.id === 'evidence').facts, '4 units, exam');
       await p.locator('.csort select').selectOption('name'); l = await rows(); assert.ok(!l.some((x) => /ran/i.test(x.head ?? '')), 'by name it is one alphabet'); assert.deepEqual(s.problems, []); await s.close();
