@@ -103,7 +103,7 @@ export function reach(g, terms, D, r = record(g, D)) {
 }
 export const lateText = (i) => (PAPER_IDS.includes(i.id) ? `Too late for your first paper, due by ${i.due}` : `Too late. Needed by ${termLabel(i.by)}`);
 // The seminar, the fieldwork and the "Advanced" version of one clinic share a key.
-export const clinicKey = (title) => title.toLowerCase().replace(/^advanced /, '').replace(/:? *\b(fieldwork|seminar)\b.*$/, '').replace(/ clinic$/, '').trim();
+export const clinicKey = (title) => title.toLowerCase().replace(/^advanced /, '').replace(/(:| [-–—])? *\b(fieldwork|seminar)\b.*$/, '').replace(/ clinic$/, '').trim();
 /** The courses in "Want to take" that are used for requirement i: [{title, u, hi}]. wanted: from wantedFor(). A clinic with its fieldwork is one. */
 export function linedUp(wanted, i) {
   const out = new Map(), fits = fitsFor(i), id = i.id;

@@ -410,7 +410,7 @@ export function makeSearch(D) {
   const blank = (q) => !norm(q), cut = (q) => String(q ?? '').slice(0, 200); // a pasted page is not a search, and must not freeze this one
   /** Does the record of a class, or of a course over the years, say this? 2 yes, 1 only if the student chooses so or not every time, 0 no. season: as "Add a course" says it, for 'fall', 'spring' or '' for either. */
   function holds(x, k, season) {
-    if (k === 'clinic') return 2 * (partOfCourse(x.title, x.off ?? [x]) === 1); if (k === 'small') return 2 * (x.off ?? [x]).some((o) => smallGroup(o, D)); if (k === 'first') return 2 * (x.off ?? [x]).some((o) => o.req.includes(k)); if (COUNTS[k]) return x.off ? { yes: 2, sometimes: 1 }[countsFor(x, k)] ?? 0 : 2 * counts(x, k);
+    if (k === 'clinic') return 2 * (partOfCourse(x.title, x.off ?? [x]) === 1); if (k === 'small') return 2 * (x.off ?? [x]).some((o) => smallGroup(o, D)); if (k === 'first') return 2 * (x.off ?? [x]).some((o) => o.req.includes(k)); if (COUNTS[k]) return x.off ? { yes: 2, sometimes: 1, usually: 1 }[countsFor(x, k)] ?? 0 : 2 * counts(x, k);
     if (k === 'cf' || k === 'graded') { const v = x.off ? gradeRecord(x.id, D, { season }).v : x.gm === 3 ? 'cf' : 'graded'; return v === k ? 2 : +(v === 'some'); }
     const l = (!x.off ? [workWords(x)] : season == null ? worksOf(x) : [workFor(x, D, { season: season || undefined }).text || 'None']).map((w) => (/not stated/i.test(w) ? 0 : / with /.test(w) ? 1 : k === 'noexam' ? (/^exam or paper$/i.test(w) ? 1 : /exam/i.test(w) ? 0 : 2) : k === 'paper' && /^short/i.test(w) ? 1 : new RegExp(k, 'i').test(w) ? 2 : 0)); return l.every((v) => v === 2) ? 2 : +l.some(Boolean);
   }

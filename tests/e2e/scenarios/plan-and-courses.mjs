@@ -1,6 +1,6 @@
 import { lineOf, otherHalf } from '../../../site/js/lib/filters.js';
 import { readFile } from 'node:fs/promises';
-import { assert, seeded, sample, next, data, stateOf, mainText, nav } from '../helpers.mjs';
+import { assert, seeded, sample, next, nextOfferings, data, stateOf, mainText, nav } from '../helpers.mjs';
 import { fullName } from '../../../site/js/lib/planops.js';
 import { meets, units, termLabel, ENROLL } from '../../../site/js/lib/format.js';
 
@@ -36,6 +36,11 @@ export default {
   async 'without any class sizes no heading and no order speaks of them'(t) {
     const s = await t.open({ width: 1280, height: 900 }), p = s.page; await p.route('**/data/enrollment.json', (r) => r.fulfill({ contentType: 'application/json', body: '{}' })); await s.goto('courses'); await p.locator('.crow').first().waitFor();
     assert.deepEqual(await p.locator('.csort option').allTextContents(), ['Most often offered first', 'Name']); assert.match(await p.locator('.cpart').first().innerText(), /^Classes that ran every or most years/); assert.doesNotMatch(await p.locator('main').innerText(), /Most taken|students a year|Class sizes here stop/);
+    const size = p.locator('#course-filters legend', { hasText: /^Class size/ }); for (const view of ['courses', 'next']) { await nav(p, view); await p.getByRole('button', { name: /^Filters/ }).click(); await p.locator('#course-filters legend').first().waitFor(); assert.equal(await size.count(), 0, view); } assert.doesNotMatch(await p.locator('main').innerText(), /past enrollment/i);
+  },
+  async 'on a phone the units of a class stand on one line beside a class with a choice of units'(t) {
+    const l = nextOfferings.filter((o) => !o.hid && o.m.length && !o.pair && !o.req.includes('first')), u2 = l.find((o) => o.u2), o = l.find((x) => !x.u2 && x.u === 3 && x.g !== u2.g), s = await t.open({ width: 390, height: 844, state: { v: 1, sched: { [next]: { active: 0, list: [{ name: 'A', picks: [u2.crn, o.crn] }] } } } }), p = s.page; await s.goto('');
+    const u = p.locator('.classes li', { hasText: o.title }).locator('.classes-u'); await u.waitFor(); assert.ok(await u.evaluate((e) => e.getBoundingClientRect().height < 30), await u.innerText());
   },
   async 'the terms of a course just added stand above the foot of the window'(t) {
     for (const [width, height] of [[390, 844], [1280, 700]]) { const s = await t.open({ width, height, state: { v: 1, profile: { start: '202603', grad: '202901' }, plan: {}, sched: {} } }), p = s.page; await s.goto('plan'); await p.locator('[data-f="req|pr"]').click(); const d = p.locator('dialog[open]'), add = d.locator('.pick-body [data-add]'); await add.nth(5).waitFor();
