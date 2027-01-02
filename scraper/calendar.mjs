@@ -15,13 +15,15 @@ export const plainText = (html) => html.replace(/<!--.*?-->|<(script|style|templ
   .replace(/&nbsp;|&#160;/g, ' ').replace(/&#0?39;|&rsquo;|&lsquo;/g, '’').replace(/&ndash;/g, '–').replace(/&mdash;/g, '—').replace(/&#(?:x([\da-f]{1,5})|(\d{1,6}));/gi, (x, h, d) => { const n = h ? parseInt(h, 16) : +d; return n > 31 && n < 0x110000 ? String.fromCodePoint(n) : ' '; }).replace(/&amp;/g, '&').replace(/[ \t\u00a0]+/g, ' ');
 
 // Other ways to write the date of a row: "Mon., Sept. 1", "September 1 (Mon.)", "26 to 28 Nov. | Wed. to Fri.", "1st Sept. Mon.". All become "26-28 Nov Wed-Fri | ...", and the day of the week must still agree.
-const W_ = String.raw`((?:sun|mon|tue|wed|thu|fri|sat)[a-z]*)\.*`, M_ = String.raw`((?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*)\.?`, D_ = String.raw`(\d{1,2})(?:st|nd|rd|th)?\.?(?!\d|:)`, TO = String.raw`\s*(?:[-–—]|to|through)\s*`, Y_ = String.raw`(?:,?\s*20\d\d)?`, GAP = String.raw`[\s,|(]*`, END = String.raw`[\s,|):]+(.*)$`;
+const W_ = String.raw`((?:sun|mon|tue|wed|thu|fri|sat)[a-z]*)\.*(?!\s+(?:class|schedule))`, M_ = String.raw`((?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*)\.?`, D_ = String.raw`(\d{1,2})(?:st|nd|rd|th)?\.?(?!\d|:)`, TO = String.raw`\s*(?:[-–—]|to|through)\s*`, BOTH = String.raw`(?:${TO}|\s*(?:,|&|\band\b)\s*)`, Y_ = String.raw`(?:,?\s*20\d\d)?`, GAP = String.raw`[\s,|(]*`, END = String.raw`[\s,|):]+(.*)$`;
 const STYLES = [ // [form, where its day, last day, month, weekday and last weekday are]
-  [`${W_}(?:${TO}${W_})?${GAP}${M_}\\s*${D_}(?:${TO}(?:${M_}\\s*)?${D_})?${Y_}${END}`, [4, 6, 3, 1, 2, 7]],
-  [`${M_}\\s*${D_}(?:${TO}(?:${M_}\\s*)?${D_})?${Y_}${GAP}${W_}(?:${TO}${W_})?${END}`, [2, 4, 1, 5, 6, 7]],
-  [`${D_}(?:${TO}${D_})?${GAP}${M_}${Y_}${GAP}${W_}(?:${TO}${W_})?${END}`, [1, 2, 3, 4, 5, 6]],
+  [`${W_}(?:${BOTH}${W_})?${GAP}${M_}\\s*${D_}(?:${TO}(?:${M_}\\s*)?${D_})?${Y_}${END}`, [4, 6, 3, 1, 2, 7]],
+  [`${M_}\\s*${D_}(?:${TO}(?:${M_}\\s*)?${D_})?${Y_}${GAP}${W_}(?:${BOTH}${W_})?${END}`, [2, 4, 1, 5, 6, 7]],
+  [`${D_}(?:${TO}${D_})?${GAP}${M_}${Y_}${GAP}${W_}(?:${BOTH}${W_})?${END}`, [1, 2, 3, 4, 5, 6]],
 ].map(([s, at]) => [new RegExp(String.raw`^[\s|*]*` + s, 'i'), at]);
-const styled = (line) => { const r = ROW.exec(line); if (r && MONTHS.includes(r[3].slice(0, 3).toLowerCase()) && DAYS.includes(r[4].slice(0, 3).toLowerCase())) return line; for (const [re, [a, b, m, v, w, r]] of STYLES) { const x = re.exec(line); if (x) return `${x[a]}${x[b] ? '-' + x[b] : ''} ${x[m]} ${x[v]}${x[w] ? '-' + x[w] : ''} | ${x[r]}`; } return line; };
+// Two days in a row, "Oct. 12, 13", are a range. Of "Oct. 12 and 14" nothing is guessed: that row is reported.
+const inRow = (line) => line.replace(/(?<![\d:,])(\d{1,2})(?:st|nd|rd|th)?(?:\s*,\s*(?:and\s+)?|\s+and\s+|\s*&\s*)(\d{1,2})(?:st|nd|rd|th)?(?![\d:]|\s*[ap]\.?m)/i, (x, a, b) => (+b === +a + 1 ? `${a}-${b}` : x));
+const styled = (raw) => { const cut = raw.search(/\|/), line = cut < 0 ? inRow(raw) : raw.slice(0, cut).trim() ? inRow(raw.slice(0, cut)) + raw.slice(cut) : raw; const r = ROW.exec(line); if (r && MONTHS.includes(r[3].slice(0, 3).toLowerCase()) && DAYS.includes(r[4].slice(0, 3).toLowerCase())) return line; for (const [re, [a, b, m, v, w, r]] of STYLES) { const x = re.exec(line); if (x && /^\W*(?:and\b\W*)?\d{1,2}\b(?!:|\s*[ap]\.?m)/i.test(x[r])) return line; if (x) return `${x[a]}${x[b] ? '-' + x[b] : ''} ${x[m]} ${x[v]}${x[w] ? '-' + x[w] : ''} | ${x[r]}`; } return line; };
 
 /** One school year, by the year it starts in -> {terms: {code: dates}, notes: [what was left out, and why], torn: {code: why its add/drop period was left out}, odd: {code: [{on, to, what}], rows whose meaning for classes is not clear}, certify: {code of the spring: the day the first paper must be certified}}. */
 export function readYear(text, year) {
@@ -37,7 +39,7 @@ export function readYear(text, year) {
       else if (d) set(iso(at(y, num(d[2] ?? d[3]), +(d[1] ?? d[4])))); else if (last && line.trim().split(/\||\s{4,}/).filter((x) => x.trim()).length > 1) set(last.a); // something else stands where the date should: a row of its own, after the last one
       else if (last) last.what += ' ' + said; continue;
     }
-    const a = at(y, mon, +m[1]), b = m[2] ? at(y, mon + (+m[2] < +m[1] ? 1 : 0), +m[2]) : a, wb = m[5] ? DAYS.indexOf(m[5].slice(0, 3).toLowerCase()) : wd;
+    const a = at(y, mon, +m[1]), b = m[2] ? at(y, mon + (+m[2] < +m[1] ? 1 : 0), +m[2]) : a, wb = m[5] ? DAYS.indexOf(m[5].slice(0, 3).toLowerCase()) : b - a < 7 * 864e5 && b.getUTCDay() % 6 ? b.getUTCDay() : wd; // of two days, one may be named
     if (a.getUTCDay() !== wd || b.getUTCDay() !== wb) { notes.push(`${part} ${y}: "${line.replace(/\|/g, ' ').trim().slice(0, 60)}" names another day of the week`); set(iso(a), iso(b)); continue; }
     rows[part].push((last = { a: iso(a), b: iso(b), what: m[6].replace(/\|/g, ' ') }));
   }
@@ -120,7 +122,7 @@ export function calendarLinks(html, base) {
   for (const [, tag, inner] of html.matchAll(/<a\b([^>]*)>(.*?)(?:<\/a>|$)/gis)) {
     const href = /\bhref\s*=\s*["']([^"']+)["']/i.exec(tag)?.[1]?.replace(/&amp;/g, '&'); if (!href || /^(mailto|tel|#|javascript)/i.test(href)) continue; let url; try { url = new URL(href, base); } catch { continue; }
     const name = decodeURIComponent(url.pathname.replace(/%(?![\da-f]{2})/gi, '%25')).split('/').filter(Boolean).at(-1) ?? '', text = inner.replace(/<[^>]+>|&nbsp;/g, ' ').replace(/&ndash;/g, '–').replace(/\s+/g, ' ').trim(), both = `${name} ${text}`.replace(/_/g, ' ');
-    if (!/calendar/i.test(both) || /\b(ll\.?m|j\.?s\.?d|m\.?s\.?l|ph\.?d|visiting|holidays?|religious|events?|bid(ding)?|employment|interview|moot)\b|-(llm|jsd|msl)\b/i.test(both.replace(/-/g, ' ') + ' ' + name)) continue;
+    if (!/calendar/i.test(both) || /\b(ll\.?m|j\.?s\.?d|m\.?s\.?l|ph\.?d|visiting|holidays?|religious|events?|bid(ding)?|college|undergraduate|university|graduate|clinics?|exam(ination)?s?|employment|interview|moot)\b|-(llm|jsd|msl)\b/i.test(both.replace(/-/g, ' ') + ' ' + name)) continue;
     const year = pair(name) ?? pair(text), pdf = /\.pdf$/i.test(url.pathname); if (!year || out.some((x) => x.url === url.href)) continue;
     out.push({ year, url: url.href, pdf, ...(/revis|updat|amend|correct/i.test(both) ? { revised: 1 } : {}), copy: !pdf && /calendar-\d+$/i.test(name) });
   }
