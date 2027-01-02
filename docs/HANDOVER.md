@@ -23,7 +23,7 @@ Optional, once a term: someone who can sign in to the catalog may add class size
 ## When you inherit the site
 1. **Be a second person, and have one.** The owner opens **Settings**, **Collaborators**, **Add people**. That person accepts by email.
 2. Only the owner can change the settings. So the owner keeps the account for good, with an email address that works after Yale. Turn on two-factor sign-in, save its **recovery codes** where you will find them in five years (without them GitHub cannot let you back in), and name the other person under your own **Settings**, **Account**, **Successor settings**. Only an organization gives two people full rights, and that means "Moving".
-3. Both of you: **Watch**, **All Activity** on the repository's page.
+3. Both of you: on the repository's page press **Watch** and choose **Participating and @mentions**. Then GitHub writes to you when a note needs you, and not each time one opens and closes by itself. What other people write under **Issues** sends no email then, so look there on the dates in the table above.
 4. The owner: **Settings**, **Secrets and variables**, **Actions**, **Variables**, **New repository variable**. Name `MAINTAINERS`, value the GitHub names of both, for example `ann ben`.
 5. The email about a failed run goes to whoever last changed its time. To become that person, open `.github/workflows/health.yml`, press the pencil, change only the `43` in the line with `cron` to another number below 60, and press **Commit changes**.
 6. Send yourself a test.
