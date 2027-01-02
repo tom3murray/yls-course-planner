@@ -130,7 +130,7 @@ scenarios['code: the tag is moved, spoiled or gone'] = async (d) => {
   const pick = async (event = 'workflow_dispatch') => {
     const job = join(d, 'job' + k++), out = job + '.out', env = { GITHUB_OUTPUT: out, GITHUB_EVENT_NAME: event, GITHUB_REF_NAME: 'main' }, said = async () => Object.fromEntries((await text(out)).trim().split('\n').map((l) => l.split('='))); sh(d, `git clone -q --depth 1 file://${hub} ${job}`); await writeFile(out, '');
     let r = await run('bash', ['-e', '-c', await step('site.yml', 'Is there code that was not tested yet?')], { cwd: job, env }); assert.equal(r.code, 0, r.out); const { main, tested, new: fresh } = await said(); await writeFile(out, '');
-    const good = fresh && (await run('bash', ['scripts/test.sh'], { cwd: job })).code === 0, PARTS = JSON.stringify(Object.fromEntries(['unit', 'catalog', 'faults', 'years', 'browser'].map((p) => [p, good || (fresh && p !== 'years') ? 'passed' : '']))); // one part that fails is enough
+    const good = fresh && (await run('bash', ['scripts/test.sh'], { cwd: job })).code === 0, PARTS = JSON.stringify(Object.fromEntries(/PARTS="([^"]+)"/.exec(await readFile(new URL('../../scripts/test.sh', import.meta.url), 'utf8'))[1].split(' ').map((p) => [p, good || (fresh && p !== 'years') ? 'passed' : '']))); // one part that fails is enough
     r = await run('bash', ['-e', '-c', await step('site.yml', 'Say which code goes live')], { cwd: d, env: { ...env, MAIN: main, TESTED: tested ?? '', NEW: fresh ?? '', PARTS } }); return { red: r.code !== 0, tested: !!fresh, ...(await said()) };
   };
   const a = await put(true); let r = await pick(); assert.ok(r.tested && r.code === a && r.passed); tag(a); r = await pick(); assert.ok(!r.tested && r.code === a);
