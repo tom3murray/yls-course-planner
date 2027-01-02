@@ -109,7 +109,7 @@ const WATCH = {
   grading: { page: 'grades', least: 1, about: 'about grades', of: (text) => sentences(text).filter((s) => GRADES.test(s) && SAID.test(s) && !/Jump to|Skip to/.test(s)), facts: (s) => [factsOf(s)],
     what: LIMIT },
   // The Bulletin says it too, and may be the first to say something else.
-  honors: { page: 'bulletin', least: 1, about: 'about the limit on Honors grades', of: (text) => sentences(text).filter((s) => /\bcurve\b|\bhonors\b/i.test(s) && SAID.test(s)), facts: (s) => [factsOf(s)], what: LIMIT },
+  bulletinHonors: { page: 'bulletin', least: 1, about: 'about the limit on Honors grades', of: (text) => sentences(text).filter((s) => /\bcurve\b|\bhonors\b/i.test(s) && SAID.test(s)), facts: (s) => [factsOf(s)], what: LIMIT },
 };
 const net = (id) => createHash('sha1').update([LAYS, DEGREE, ASIDE, SEATS, SAID, GRADES, WATCH[id].of, WATCH[id].facts, factsOf, dateless, ...Object.values(HOW), ...Object.values(SAYS)].join()).digest('hex').slice(0, 8);
 /** A sentence as we keep it: how it begins, its facts with the length of its list, and its words in alphabetical order. The text itself stays with Yale. */
