@@ -1,6 +1,6 @@
 // What each page says about one offering, the rows of a schedule (classTable) and the full dialog (openOffering, in details.js).
 import { h, icon, toast, dialog, announce } from '../lib/dom.js';
-import { meets, ownLine, units, time, date, DAYS, ENROLL, wayWord, termLabel, andList, sep, surnames, workWords, yaleDay } from '../lib/format.js';
+import { meets, ownLine, units, time, date, DAYS, ENROLL, wayWord, termLabel, andList, sep, stop, surnames, workWords, yaleDay } from '../lib/format.js';
 import { loadDesc, loadAll, descNow } from '../lib/data.js';
 import { curve } from '../lib/honors.js';
 import { loadSizes, lastSize, roomWords, sizeWords } from '../lib/sizes.js';
@@ -61,7 +61,7 @@ export function addPair(o, pair, ctx) {
   const add = (x) => { if (!store.picksOf(x.t).includes(x.crn)) store.togglePick(x.t, x.crn); announce(`Added ${x.title}.`); const then = () => sayNext(o, ctx); x.u2 && !chosenUnits(x, store) ? askUnits(x, ctx, '', then) : then(); };
   if (pair.length === 1) return add(pair[0]);
   dialog(`Choose the ${pairWord(pair)}`, (close) => h('div.stack', h('p', `${o.title} is taken together with one of these.`),
-    h('ul.offer-pairs', pair.map((x) => h('li', h('div.grow', h('strong', x.title), h('p.muted.small', `${andList(x.prof) || 'Professor not posted'}. ${meets(x.m)}. ${units(x)}`)),
+    h('ul.offer-pairs', pair.map((x) => h('li', h('div.grow', h('strong', x.title), h('p.muted.small', `${stop(andList(x.prof) || 'Professor not posted')} ${meets(x.m)}. ${units(x)}`)),
       h('button.btn', { type: 'button', 'aria-label': `Add ${nameOf(x, D)}`, onClick: () => { close(); add(x); } }, 'Add'))))));
 }
 /** Another section of the same course that is on the schedule. Nobody takes a course twice in a term, so this one would take its place. */
@@ -172,7 +172,7 @@ export function classTable(list, { D, store, tones, onRemove, step, seat, chosen
     const walk = onRemove && C?.rowWalk(o, store.get(), D);
     const said = (...l) => { const whole = l.pop(), us = withUnits(l.filter(Boolean), chosen), sum = (k) => us.reduce((n, x) => n + (x[k] ?? x.u), 0); return units(chosen ? { u: sum('u'), u2: sum('u2') > sum('u') ? sum('u2') : 0 } : whole).replace('–', ' to '); };
     return h('li', h('i.classes-dot.week-t' + tones.get(o.g)),
-      h('div.classes-name', h('button.offer-title', { type: 'button', 'data-f': 'o' + o.crn, onClick: () => openOffering(o, { D, store, look }) }, whole.title), h('p', (andList(o.prof) || 'Professor not posted') + (whole.m.length ? '. ' : ', no set time '), whole.m.length > 0 && meets(whole.m).split('; ').map((x, i, l) => [h('span.classes-when', x + (i < l.length - 1 ? ';' : ''), i === l.length - 1 && h('span.classes-crn', '.')), ' ']), h('span.classes-crn', `CRN ${[o, two && f].filter(Boolean).map((x) => x.crn).join(' and ')}`)), o.own && h('p.classes-how', ownLine(o)), (two || how || walk) && h('p.classes-how', [two && 'Seminar and fieldwork', how && how[0].toUpperCase() + how.slice(1), walk].filter(Boolean).join('. '))),
+      h('div.classes-name', h('button.offer-title', { type: 'button', 'data-f': 'o' + o.crn, onClick: () => openOffering(o, { D, store, look }) }, whole.title), h('p', ((who) => (whole.m.length ? `${stop(who)} ` : `${who}, no set time `))(andList(o.prof) || 'Professor not posted'), whole.m.length > 0 && meets(whole.m).split('; ').map((x, i, l) => [h('span.classes-when', x + (i < l.length - 1 ? ';' : ''), i === l.length - 1 && h('span.classes-crn', '.')), ' ']), h('span.classes-crn', `CRN ${[o, two && f].filter(Boolean).map((x) => x.crn).join(' and ')}`)), o.own && h('p.classes-how', ownLine(o)), (two || how || walk) && h('p.classes-how', [two && 'Seminar and fieldwork', how && how[0].toUpperCase() + how.slice(1), walk].filter(Boolean).join('. '))),
       h('div.classes-u', open.length ? open.map((x) => unitPick(x, { D, store }, { 'data-f': 'u' + x.crn })) : said(o, two && f, whole)),
       h('div.classes-exam', h('span' + (hit.has(o.id) ? '.is-clash' : ''), examLine(o).replace(/(\w+)( \d+ to )\1 /, '$1$2'))), // "May 5 to 19"
       h('div.classes-size', h('span', roomWords(o, D) || seats(o)), todo && h('p.classes-do', todo)), seat && h('div.classes-seat', seat(o)), onRemove && h('div.classes-x', h('button.btn.icon-btn', { type: 'button', 'data-f': 'rm' + o.crn, 'aria-label': 'Remove ' + (two ? whole.title : nameOf(o, D)), onClick: () => onRemove(o) }, icon('x'))));

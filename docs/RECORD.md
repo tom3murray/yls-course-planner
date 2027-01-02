@@ -62,6 +62,8 @@ The site does not forecast. For each course and each of fall and spring it says 
 **Every other year.** A course of every other year reads "Some falls (2 of the last 4)", with the years in its window. We do not say which year it may skip: of courses with that pattern, those not due ran more often than those due.
 
 ### Courses that stopped
+The table of a course shows as many school years as the counts speak of: four, or five while the coming fall has no spring yet, or where a semester is missing (`shownYears` in components/history.js).
+
 `gone` in the record: no class in the last four school years. Long-term Courses lists them last, under "Not offered in the last four years", and leaves them out of every count. A search still finds them. "Usually" on a course page speaks of the last four terms in which it ran.
 
 ### How often each word was followed by a class (`node scripts/backtest.mjs`)

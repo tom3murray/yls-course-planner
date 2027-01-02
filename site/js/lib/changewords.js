@@ -1,6 +1,6 @@
 // How one change reads to a student. Apart from lib/changes.js, which the first page loads: these words are needed only once something changed.
 // describe() finishes a sentence that starts with the name of the class.
-const NONE = /^(not named|no meeting time|not stated|not posted|not shown|none)$/;
+const NONE = /^(not named|no meeting time|not stated|not posted|not shown|none|(?!.*earlier one).*, date not posted)$/; // the last: an exam of a known kind, without its day
 const names = (s) => (s && !NONE.test(s) ? s.split(/, (?!(?:Jr|Sr|II|III|IV)\b)/) : []);
 const and = (l) => (l.length > 2 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l.join(' and '));
 /** "Jane Doe; Tue 10:10 AM–12:00 PM" -> "Jane Doe, Tue 10:10 AM–12:00 PM", without the parts that are not known. */
@@ -28,6 +28,8 @@ function words(e) {
   }
   if (f === 'meets') return known ? `${e.was && NONE.test(e.was) ? 'now meets' : 'moved to'} ${now}.${e.was && NONE.test(e.was) ? ' No time was set before.' : was(e)}` : `${now ? 'no longer has a set meeting time' : 'has a new meeting time'}.${was(e)}`;
   const set = f === 'exam' && /^(?:Scheduled, )?([A-Z][a-z]+ \d+)(?:, \d{4})?(?: at|,) (\d+:\d\d [AP]M)$/.exec(now ?? ''); if (set) return `has its exam set for ${set[1]}, ${set[2]}.${was(e)}`;
+  const kind = f === 'exam' && now && !known && !(e.was && !NONE.test(e.was)) && now.replace(/, date not posted$/, '').split(', ').at(-1); // "Oral Exam" without its day
+  if (kind && kind !== now) return `has ${/exam$/i.test(kind) ? `${/^[aeiou]/i.test(kind) ? 'an' : 'a'} ${kind.toLowerCase()}` : `an exam (${kind})`}. Its date is not posted.`;
   if (f === 'exam') return known ? (e.was && NONE.test(e.was) ? `has an exam date: ${now}.` : `now lists its exam as ${now}.${was(e)}`) : `${now ? 'no longer has an exam date' : 'has a new exam date'}.${was(e)}`;
   if (f === 'units') return known ? `is now ${now} ${now === '1' ? 'unit' : 'units'}.${was(e)}` : 'has a new number of units.';
   if (f === 'cap') return known ? `now has ${now} seats.${was(e)}` : now ? `no longer shows its number of seats.${was(e)}` : 'has a new number of seats.';

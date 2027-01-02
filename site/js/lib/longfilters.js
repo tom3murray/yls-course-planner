@@ -1,8 +1,8 @@
 // The filters of the long-term list: what each one asks, and which courses pass it. Pure, apart from what the caller gives.
 import { isBlackLetter } from './blackletter.js';
 import { bucket, COUNTS, counts, UNITS, inUnits, works, OFF, offOf, keepsFree } from './filters.js';
-import { seasonOf, termLabel, workWords } from './format.js';
-import { startsIn } from './regular.js';
+import { seasonOf, termLabel, units, workWords } from './format.js';
+import { startsIn, unitSpan } from './regular.js';
 import { lately, record } from './record.js';
 import { lastSizes } from './usual.js';
 import { sized, sizeOf, sizesOld } from './sizes.js';
@@ -30,8 +30,19 @@ export function studentsAYear(g, D) {
 export const MANY = 50; // a class year is about 200 students, so one in four takes it at some point
 /** The sections of the term a student would go by: the coming one if the course is listed, else the latest. */
 export const latestOf = (g) => g.off.filter((o) => o.t === g.off.at(-1).t);
-/** Does it count for a requirement? 'yes', also where it counted in the last two terms it ran (steady in lib/requirements.js, the rule of every other page), 'sometimes' when not every class or section did, '' when it does not in the term one would go by. */
-export const countsFor = (g, k) => (!latestOf(g).some((o) => counts(o, k)) ? '' : g.off.every((o) => counts(o, k)) || steady(g, k) ? 'yes' : 'sometimes');
+// THE RULE for units and requirements: a course passes by what it usually was, in the last four terms it ran, or by what it was the last time. Where its row does not show that by itself, a line says why it passed.
+/** Does it count for a requirement? 'yes', also where it counted in the last two terms it ran (steady in lib/requirements.js, the rule of every other page), 'sometimes' when not every class or section did, 'usually' when it did in most of the last four terms and not in the latest, else ''. */
+export const countsFor = (g, k) => {
+  if (latestOf(g).some((o) => counts(o, k))) return g.off.every((o) => counts(o, k)) || steady(g, k) ? 'yes' : 'sometimes';
+  const ran = [...new Set(g.off.map((o) => o.t))].slice(-4); return ran.filter((t) => g.off.some((o) => o.t === t && counts(o, k))).length * 2 > ran.length ? 'usually' : '';
+};
+/** What its row says when it did not count each time. '' when it did, or never does. */
+export const countsNot = (g, k) => { const v = countsFor(g, k), at = termLabel(g.off.at(-1).t); return v === 'sometimes' ? `Only sometimes counts toward ${COUNTS[k]}. It did in ${at}.` : v === 'usually' ? `Usually counts toward ${COUNTS[k]}, but did not in ${at}.` : ''; };
+/** The class that lets a course pass the units asked for, where the units in its row do not: "3 units in Fall 2035". */
+export function unitsThen(g, l, D, season) {
+  const at = inSeason(g, season), x = at.off.length ? at : g, span = g.yl ? (g.yl.u ? { u: g.yl.u } : g.off.at(-1)) : unitSpan(x, D); /* as the row says it */ if (!span || halfOf(g.id, D) || !l.length || l.some((u) => inUnits(span, u))) return '';
+  const o = x.off.findLast((y) => l.some((u) => inUnits(y, u))); return o ? `${units(o)[0].toUpperCase()}${units(o).slice(1)} in ${termLabel(o.t)}`.replace('–', ' to ') : '';
+}
 
 /** Its classes of the latest fall and the latest spring: their days and times are what we know of its usual ones. A required first-year class says nothing about the others. */
 export const lastMet = (g) => ['fall', 'spring'].flatMap((s) => { const l = inSeason(g, s).off, open = l.filter((o) => !o.req?.includes('first')), use = open.length ? open : l; return use.filter((o) => o.t === use.at(-1).t); });
@@ -52,7 +63,7 @@ const BY_CLASS = {
   req: (g, { D }) => { const o = halfOf(g.id, D); return Object.keys(COUNTS).filter((k) => countsFor(g, k) || (o && countsFor(o, k))); },
   size: (g, { D }) => { const l = ['fall', 'spring'].flatMap((s) => lastSizes(g, s, D)); return l.length ? l.map(bucket) : g.off.at(-1).cap <= 15 ? ['small'] : [null]; },
   units: (g, { D }) => { // a clinic with its fieldwork, as the row says it
-    const o = halfOf(g.id, D), [a, b] = [g, o].map((x) => x?.off.at(-1)), l = o && a.u != null && b.u != null ? [{ u: a.u + b.u, u2: (a.u2 ?? a.u) + (b.u2 ?? b.u) }] : latestOf(g);
+    const o = halfOf(g.id, D), [a, b] = [g, o].map((x) => x?.off.at(-1)), l = o && a.u != null && b.u != null ? [{ u: a.u + b.u, u2: (a.u2 ?? a.u) + (b.u2 ?? b.u) }] : [unitSpan(g, D), ...latestOf(g)].filter(Boolean);
     return l.flatMap((x) => (x.u == null ? [null] : UNITS.filter((u) => inUnits(x, u))));
   },
   off: (g) => lastMet(g).flatMap((o) => (o.m.length ? OFF.filter((d) => keepsFree(o, [d])) : [null])),

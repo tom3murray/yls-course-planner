@@ -20,13 +20,14 @@ export function watched(s, D) {
 /** Why a change is the student's: `why` from matcher() in lib/changes.js, in words. */
 export function whyWords(e, why, s, D) {
   if (why === 'section') return 'Another section of a class on your schedule';
+  if (why === 'wait') return 'On your waitlist';
   if (why === 'pick') { const all = shownScheds(e.t, s).filter((i) => picksOf(e.t, i, s).length); return all.length > 1 ? all.filter((i) => picksOf(e.t, i, s).includes(String(e.crn))).map((i) => schedLabel(e.t, i, s)).join(', ') || 'On your schedule' : 'On your schedule'; }
   const at = why === 'plan' && whereIn(s, D)(e.g); return at?.term ? `In your plan for ${termLabel(at.term)}` : `On your list “${ROOM}”`;
 }
 /** The answer on top: did anything change for the student, and since when? has: watched(). mine: [why] of each change that is theirs. */
 export function answer(has, mine, since) {
-  const at = (sched, plan) => [sched && `on your ${has.scheds > 1 ? 'schedules' : 'schedule'}`, plan && 'in your plan'].filter(Boolean).join(mine.length ? ' and ' : ' or '), here = mine.filter((w) => /pick|section/.test(w)).length;
-  return mine.length ? `${mine.length} change${mine.length > 1 ? 's' : ''} ${at(here, here < mine.length)} since ${since}` : `Nothing ${at(has.classes.length, has.plan.length + has.absent.length)} has changed since ${since}`;
+  const at = (sched, plan, wait) => [sched && `on your ${has.scheds > 1 ? 'schedules' : 'schedule'}`, wait && 'on your waitlist', plan && 'in your plan'].filter(Boolean).join(mine.length ? ' and ' : ' or '), here = mine.filter((w) => /pick|section/.test(w)).length, wait = mine.filter((w) => w === 'wait').length;
+  return mine.length ? `${mine.length} change${mine.length > 1 ? 's' : ''} ${at(here, here + wait < mine.length, wait)} since ${since}` : `Nothing ${at(has.classes.length, has.plan.length + has.absent.length)} has changed since ${since}`;
 }
 
 /** Opens the list: counts everything as seen, and returns the time to compare with. Coming back within half an hour is the same visit, so what was new stays marked.
