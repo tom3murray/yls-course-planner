@@ -77,16 +77,6 @@ export function unitPick(o, ctx, props) {
   const now = chosenUnits(o, ctx.store);
   return h('select.input.unit-pick', { 'aria-label': `Units for ${nameOf(o, ctx.D)}`, ...props, onChange: (e) => setUnits(o, +e.target.value, ctx) }, h('option', { value: '' }, `${o.u} to ${o.u2} units`), unitChoices(o).map((n) => h('option', { value: String(n), selected: n === now }, unitWord(n))));
 }
-/** What a class that is not open to all needs next, in one line. '' when adding it is enough. phase: phaseFor() in lib/bids.js. own: its own last day to apply, when that is still ahead. */
-export function nextFor(o, { id, add }, how = enrollHow(o), own = null) {
-  if (own) return `You can still apply, until ${date(own, { month: 'long', day: 'numeric' })}. The description says how.`;
-  if (id === 'done' || !['limited', 'permission', 'clinic'].includes(o.en)) return '';
-  const early = id === 'before' || id === 'bidding'; if (id === 'unknown') return o.en === 'limited' ? 'Seats are limited.' : 'Its description says how to apply.';
-  if (o.en === 'limited') return early ? 'Seats are limited, so rank it high when you bid.' : `Bidding is over. You can add it ${id === 'adddrop' ? 'now' : add ? `from ${date(add[0], { month: 'long', day: 'numeric' })}` : 'in add/drop'} if a seat is free.`;
-  if (!early) return `Bidding is over. Ask ${o.en === 'clinic' ? 'the clinic' : 'the professor'} if a place is still free.`;
-  const permission = /permission/i.test(how), apply = /application/i.test(how);
-  return permission || apply ? `${permission ? `Ask the professor for permission${apply ? ', with an application,' : ''}` : 'Send the clinic an application'} and rank it when you bid.` : 'Its description says how to apply.';
-}
 /** Asked as soon as a class of 3 to 4 units is added, because the total depends on it. more: what else the class needs. then: what comes once the window is closed, with an answer or without: a message before it would go as it opens, and its Undo with it. */
 function askUnits(o, ctx, more, then) {
   let saved, at = location.hash, box; dialog('How many units?', (close) => { const done = (n) => { if (n) { saved = setUnits(o, n, ctx); announce(`${o.title}: ${unitWord(n)}.`); } close(); };
@@ -94,7 +84,7 @@ function askUnits(o, ctx, more, then) {
   if (then) box.closest('dialog').addEventListener('close', async () => { await saved; if (location.hash === at && ctx.store.picksOf(o.t).includes(o.crn)) then(); });
 }
 /** What a class needs next, for the message after it was added. */
-const nextText = (o, { D, store }) => Promise.all([import('../lib/bids.js'), withCatches()]).then(([m, c]) => { if (m.phaseFor(o.t, yaleDay()).id === 'done') return m.stageLine(o.t, yaleDay()); const w = c.wayOf(o, { D, state: store.get() }); return w?.k === 'only' ? `${w.text}, so ask the ${o.en === 'clinic' ? 'clinic' : 'professor'} first.` : nextFor(o, m.phaseFor(o.t, yaleDay()), undefined, m.stillOpen(o, textOf(o))); }).catch(() => '');
+const nextText = (o, { D, store }) => (o.en === 'open' && !o.yl ? Promise.resolve('') : import('../lib/bids.js').then((m) => m.wayShort(o, { D, html: textOf(o), state: store.get() })).catch(() => ''));
 /** What the schedule holds now, in units. */
 const unitsNow = (o, { D, store }) => { const { plan, bids } = store.get(), t = totals(withUnits(picksIn(o, D, store), plan[o.t], bids[o.t]?.status), plan[o.t]); return unitSum(t) + waitWords(t); };
 /** Right after a class is added: how many units when there is a choice, and what it needs next. undo: given when the page may not show that it was added. first: what else the change did, said before the rest. One message says it all, because a second one would take its place, and its Undo with it. */
