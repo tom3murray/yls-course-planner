@@ -7,7 +7,7 @@ import { eitherWay, mustSit } from './exams.js';
 import { evalFor, evalForProfCourse } from './evals.js';
 import { profId } from './profhist.js';
 import { audit, gaps, RULES } from './requirements.js';
-import { effectiveTerm, takenMap, roomOf, totalUnits } from './planops.js';
+import { effectiveTerm, notEntered, takenMap, roomOf, totalUnits } from './planops.js';
 import { catchesOf, wayOf } from './catches.js';
 import { missingPre, preText, missingPair, repeatOf, siblingOf, subjectOf } from './relations.js';
 import { sizeOf, recentSize as lastSize } from './sizes.js';
@@ -63,7 +63,7 @@ export function breaks(o, c, D, added = true) {
 }
 
 // Earlier terms with nothing in them: then we cannot tell what is still needed.
-const unknownPast = (state, D) => { const t = termsOf(state); return !state.profile?.credit?.units && t.some((x, i) => x < D.next && (isTransfer(state) || i > 0) && !effectiveTerm(state, x, D).entries.length); };
+const unknownPast = (state, D) => notEntered(state, D).length > 0;
 /** What My plan says about this student: year (0 when unknown), second (the second term), needs [{key, title}], and unknown: earlier classes are missing. */
 export function standing(state, D) {
   const terms = termsOf(state), at = terms.indexOf(D.next), unknown = at > 0 && unknownPast(state, D); if (at < 0) return { year: 0, second: false, needs: [], unknown: false, ahead: 6 };
