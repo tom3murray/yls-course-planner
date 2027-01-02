@@ -270,4 +270,9 @@ const s = await t.open({ width: 390, height: 844, state: on([ev.crn, limited.crn
     const full = []; for (const o of all) if (o.en === 'open' && o.m.length && !o.u2 && o.u > 3 && !o.req.length && full.reduce((n, x) => n + x.u, 0) < 17 && !full.some((x) => x.g === o.g || x.m.some((m) => o.m.some((n) => m[0] === n[0] && m[1] < n[2] && n[1] < m[2])))) full.push(o);
     const s = await t.open({ state: { ...on(full.map((o) => o.crn)), profile: { start: '202603', grad: '202901' } } }); await s.goto(''); await s.page.getByText(/over the maximum of 16/).first().waitFor(); await s.page.waitForTimeout(600); assert.doesNotMatch(await s.page.locator('main').innerText(), /meet the rules/);
   },
+  async 'what was planned for the semester that is next now is on the schedule at once, and a class taken off it stays off'(t) {
+    const all = nextOfferings, one = all.find((o) => o.en === 'open' && o.m.length && !o.yl && !o.pair && !o.req.includes('first') && all.filter((x) => x.g === o.g).length === 1);
+    const s = await t.open({ state: { v: 1, profile: { start: '202503', grad: '202801' }, plan: { [next]: [{ g: one.g }] } } }), p = s.page, picks = async () => { const x = (await stateOf(p)).sched?.[next]; return x ? x.list[x.active].picks.map(String) : []; }; await s.goto('');
+    await p.getByRole('button', { name: 'Remove ' + one.title }).click(); assert.deepEqual(await picks(), []); await t.nav(p, 'plan'); await p.waitForTimeout(400); await t.nav(p, ''); await p.waitForTimeout(400); assert.deepEqual(await picks(), []);
+  },
 };

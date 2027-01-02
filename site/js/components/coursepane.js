@@ -52,7 +52,7 @@ export function usualOf(g, D, full) { // -> {text, units, work, en, seats, honor
 
 /** How to get into a class, and whether one can get out again, for the pane and the course page: "Needs the professor’s permission. You cannot drop it once you enroll." '' when nothing is special.
  *  how: what a clinic's description says of it (howIn in components/offer.js). */
-export const rulesLine = (o, g, D, how = '') => { const l = [o.en === 'permission' ? 'Needs the professor’s permission' : o.en === 'clinic' && how, o.req.includes('nodrop') && 'You cannot drop it once you enroll', o.yl && !g.yl && YEARLONG, sameNeed(g, D)].filter(Boolean); return l.length ? l.join('. ') + '.' : ''; };
+export const rulesLine = (o, g, D, how = '') => { const l = [o.en === 'permission' ? 'Needs the professor’s permission' : o.en === 'clinic' && how, o.req.includes('nodrop') && 'No-drop class. Its description says from when', o.yl && !g.yl && YEARLONG, sameNeed(g, D)].filter(Boolean); return l.length ? l.join('. ') + '.' : ''; };
 /** Torts and Regulation beside Torts and Regulation I: needWords() in lib/relations.js. */
 export const sameNeed = (g, D) => needWords(g, read(), D);
 /** What a course asks to have been taken before, whatever the term: preNote() in lib/relations.js. An advanced clinic says it in its name. */

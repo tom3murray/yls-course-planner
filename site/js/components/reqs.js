@@ -196,7 +196,7 @@ export function courseList(i, onMove, onOpen) {
     onMove && x.to.map((k) => h('button.btn', { type: 'button', onClick: () => onMove(x, k), 'aria-label': `Count ${x.label ?? x.title} for ${ONE_OF[k]}` }, x.on ? `Count for ${ONE_OF[k]}` : 'Count it here')),
     onOpen?.(x) && h('button.btn', { type: 'button', onClick: onOpen(x), 'aria-label': `Move ${x.label ?? x.title}` }, 'Move'));
   const part = (title, list) => list.length > 0 && (list.length > 6 ? h('details', h('summary', title), h('ul.plan-pick.reqs-list', list.map(line))) : h('div', h('h3', title), h('ul.plan-pick.reqs-list', list.map(line))));
-  return [part(i.word === 'May count' ? 'May count' : ['crim', 'torts', 'pr', 'ccc'].includes(i.id) ? (i.now ? 'Taking now' : LOOK[i.status]) : i.id === 'graded' ? `Graded: ${rangeText(units)}` : `${i.unsure || i.ask || i.spare ? (i.now ? 'Taking now' : 'Planned') : 'Counted'}: ${rangeText(units)}`, on), part(i.id === 'graded' ? 'Not graded, or not known yet' : 'Not counted', off)];
+  return [part(i.word === 'May count' ? 'May count' : ['crim', 'torts', 'pr', 'ccc'].includes(i.id) ? (i.now ? 'Taking now' : LOOK[i.status]) : i.id === 'graded' ? 'Graded' : `${i.unsure || i.ask || i.spare ? (i.now ? 'Taking now' : 'Planned') : 'Counted'}: ${rangeText(units)}`, on), part(i.id === 'graded' ? 'Not graded, or not known yet' : 'Not counted', off)];
 }
 /** What a line of the checklist says after its name: what is missing, or what meets it and when. Every course it rests on is named with its term. */
 export function says(i) {

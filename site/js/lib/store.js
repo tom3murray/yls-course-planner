@@ -15,7 +15,7 @@ export const blank = () => { const plan = {}; return {
   plans: { active: 0, list: [{ id: 'My plan', name: 'My plan', plan }] },
   prefs: {},
 }; };
-let mem = null, seen = null, base = null, newer = false, bad = null; const subs = new Set(), hist = []; // seen: the stored text last read or written. base: that state, as snap() gives it. newer: it is from a later version of the site. bad: it holds something that cannot be read here
+let mem = null, seen = null, base = null, newer = false, bad = null; const subs = new Set(), hist = []; // seen: the text last read or written. base: that state (snap()). newer: from a later version of the site. bad: cannot be read here
 const read = () => { try { return localStorage.getItem(KEY); } catch { return undefined; } }; // undefined: storage is off
 const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 const keep = (o, ok) => Object.fromEntries(Object.entries(isObj(o) ? o : {}).filter(([k, v]) => k !== '__proto__' && ok(v, k)));
@@ -267,7 +267,7 @@ function records(was, now, cur, go) {
     for (const p of was.plans.list) if (!has(now, p)) { const mine = p.plan?.[t] ?? [], g = (l) => (l ?? []).filter((e) => e.g), mineG = now.sched[t]?.done && g(takeBack(g(rec), g(on(now)[t]), g(mine))); /* recorded before: its own record, with what was said since. A course that was only planned is asked about in the versions that planned it */
       const l = mineG ? [...mineG, ...rec.filter((e) => e.g && !e.ask && !in_(mineG, e)), ...mine.filter((e) => !e.g)] : [...rec.filter((e) => e.g), ...mine.filter((e) => !in_(rec, e)).map(({ live, from, ...e }) => ({ ...e, ask: 1 })), ...rec.filter((e) => !e.g && in_(mine, e))]; l.length ? ((p.plan ??= {})[t] = l) : delete p.plan?.[t]; }
   }
-  const id = now.plans.list[now.plans.active].id, its = (x) => x.plans.list.find((p) => p.id === id)?.plan ?? on(x), out = go(); /* its: one version before and after, as the change may have been to put another on screen */ for (const p of out.plans.list) if (!has(now, p) && !has(was, p)) for (const t of over) { const g = (l) => (l ?? []).filter((e) => e.g), l = [...takeBack(g(its(was)[t]), g(its(now)[t]), g(p.plan?.[t])), ...(p.plan?.[t] ?? []).filter((e) => !e.g)]; /* own work is each version's own */ l.length ? ((p.plan ??= {})[t] = l) : delete p.plan?.[t]; }
+  const id = now.plans.list[now.plans.active].id, its = (x) => x.plans.list.find((p) => p.id === id)?.plan ?? on(x), out = go(); for (const p of out.plans.list) if (!has(now, p) && !has(was, p)) for (const t of over) { const g = (l) => (l ?? []).filter((e) => e.g), l = [...takeBack(g(its(was)[t]), g(its(now)[t]), g(p.plan?.[t])), ...(p.plan?.[t] ?? []).filter((e) => !e.g)]; l.length ? ((p.plan ??= {})[t] = l) : delete p.plan?.[t]; }
   return out;
 }
 /** Takes back a change, given as the text of snap() before and after it. */
