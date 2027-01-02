@@ -25,8 +25,8 @@ test('every page gives the same answer for every course, and no Honors limit for
   }
 });
 test('a course that is graded in some years only is not counted as sure, and the rule says what it rests on', () => {
-  const g = 'aggregate-litigation', own = { g: null, custom: 'Economics', kind: 'outside', u: 49 }; assert.equal(gradeRecord(g, D, { term: S }).v, 'some');
-  const s = state({ [F]: [own], [S]: [{ g }] }), i = graded(s); assert.deepEqual([i.have + i.planned, i.status, i.unsure], [49, 'ontrack', 'Met only if Aggregate Litigation is graded']); assert.match(i.text, /credit\/fail in some years, so its 2 units may not count/);
+  const g = 'aggregate-litigation'; assert.equal(gradeRecord(g, D, { term: S }).v, 'some');
+  const s = state({ [S]: [{ g }] }, { credit: { units: 66, graded: 49 } }), i = graded(s); assert.deepEqual([i.have + i.planned, i.status, i.unsure], [49, 'ontrack', 'Met only if Aggregate Litigation is graded']); assert.match(i.text, /credit\/fail in some years, so its 2 units may not count/);
   const v = reqsView(s, D); assert.ok(v.rows.some((x) => x.id === 'graded'), 'in the open, not in the fold'); assert.equal(ruleOf(i).met, false); assert.match(v.sum, /not certain/);
   assert.match(i.courses.find((c) => c.title === 'Aggregate Litigation').why, /^Credit\/fail in some years, so it may not count$/); assert.equal(resolve({ g, tag: 'saw' }, S, D).gm, 1, 'a student who writes that paper in it gets a grade');
 });

@@ -1,6 +1,6 @@
 // Opens the catalog in a browser and offers the ways to read it. Knows nothing about storage.
 import { ReadError } from './causes.mjs';
-import { findCourses, findTerms, looseExam, isEmptyList, arrays, findLog } from './shape.mjs';
+import { findCourses, findTerms, looseExam, isEmptyList, arrays, declared, findLog } from './shape.mjs';
 import { namesOf } from './fields.mjs';
 import { linkPattern, ourCode, yaleCode } from './terms.mjs';
 import { parse, pool, onYale, loginAt, idsIn, listsFrom, noticeIn, reader, openDirect, versionIn, writeDown, worthSaving, usable, refused } from './direct.mjs';
@@ -52,13 +52,13 @@ async function attempt(page, url, cfg, log) {
     await page.waitForTimeout(100);
   }
   // The term on screen can be empty while others are not. The same request then asks for those.
-  if (!cat && !cards && !pageOnly && status < 400) cat = caps.findLast((c) => c.status === 200 && c.req && /courses/i.test(c.url.split('/').pop()) && isEmptyList(c.json) && !findTerms(c.json).length && /term/i.test(c.req)) ?? cat;
+  if (!cat && !cards && !pageOnly && status < 400) cat = caps.findLast((c) => c.status === 200 && c.req && /courses(?!tatus)/i.test(c.url.split('/').pop()) && isEmptyList(c.json) && !findTerms(c.json).length && /term/i.test(c.req)) ?? cat;
   const at = page.url();
   if (!onYale(at, cfg.allowedHosts)) throw new ReadError('moved', `the catalog address now leads outside Yale, to ${new URL(at).host}`);
   if (!cat && !cards) {
     if (status >= 400) throw new ReadError('moved', `the catalog address answers with error ${status}`);
     if (caps.some((c) => c.status >= 500)) throw new ReadError('down', 'the page opens but its course list answers with an error');
-    if (caps.some((c) => /courses/i.test(c.url) && isEmptyList(c.json))) throw new ReadError('empty', 'the page opens and lists no courses');
+    if (caps.some((c) => /courses(?!tatus)/i.test(c.url.split('/').pop()) && isEmptyList(c.json) && !declared(c.json))) throw new ReadError('empty', 'the page opens and lists no courses');
     if (caps.length === 0 && !(await page.evaluate(() => /courses/i.test(document.body.innerText)))) throw new ReadError('moved', `the page at ${at} is not the course catalog`);
     throw new ReadError('changed', 'the page opens but no course could be found on it');
   }
@@ -202,6 +202,7 @@ export async function openSite({ cfg, log, recipes: old = null, launch, now = Da
       if (can && !site?.hasApi) { // no browser, or the page can no longer be read in it: go on without, even if the requests have a new version
         const d = await direct(true).catch((e) => { no = e; return null; }); if (d) { site = d; how = 'direct'; }
       }
+      if (!site && cfg.blocked) throw cfg.blocked;
       if (!site) throw bad.missing && no ? no : bad;
       if (how === 'direct') { tried = new Date(now).toISOString(); if (bad && ['moved', 'login', 'changed', 'empty'].includes(bad.cause)) failed = { cause: bad.cause, detail: short(bad), since: failed?.since ?? tried }; else if (bad?.missing) failed = null; notes.push(`The catalog was read with plain requests. Reading with a browser failed${bad ? `: ${short(bad)}` : ' to find the course list'}.`); }
       else if (no) notes.push(`The catalog was read with a browser. Plain requests failed: ${short(no)}.`);

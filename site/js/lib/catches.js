@@ -65,7 +65,7 @@ export function catchesOf(o, { D, state = get(), swap, html, today } = {}) {
     noExp(o) && { k: 'noexp', soft: true, text: NO_EXP },
     way?.k === 'limited' && way,
     o.yl && !D.group.get(o.g)?.yl && { k: 'yl', soft: true, text: YEARLONG },
-    all.some((x) => x.req.includes('nodrop')) && { k: 'nodrop', soft: true, text: 'You cannot drop this class once you enroll' },
+    all.some((x) => x.req.includes('nodrop')) && { k: 'nodrop', soft: true, text: 'No-drop class. Its description says from when' },
   ].filter(Boolean);
 }
 /** Clinic work that one would take for experiential, and that the catalog does not list as such: most fieldwork of advanced clinics. */

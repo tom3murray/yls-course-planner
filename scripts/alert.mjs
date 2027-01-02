@@ -144,6 +144,6 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     did = alert(out, api, { run, who, updater: true, closes: (c) => !['site', 'links'].includes(c) }); // only a look from outside can say that they are back
   }
   console.log(out?.cause ?? 'no problem', '->', did.did);
-  if (process.env.GITHUB_EVENT_NAME === 'push' && [out, ...(out?.also ?? [])].some((p) => p?.cause === 'rulesFile')) { console.log('::error::data/degree-rules.json has a mistake. The issue says which.'); process.exitCode = 1; }
+  if (process.env.GITHUB_EVENT_NAME === 'push' && [out, ...(out?.also ?? [])].some((p) => ['rulesFile', 'calendarFile'].includes(p?.cause))) { console.log('::error::A file in data/ that people edit has a mistake. The issue says which.'); process.exitCode = 1; }
   if (did.told && how.startsWith('--')) { console.log('::error::The maintainer was told about a problem with the website. See Issues. This run is red only so that GitHub sends an email.'); process.exitCode = 1; }
 }

@@ -200,7 +200,7 @@ export function mount(el, { D, store }) {
         !e.g ? h('label', 'Units', h('input.input', { type: 'number', min: 0, max: 16, step: 0.5, value: String(u.v), 'data-k': 'u', onChange: (ev) => keep((x) => { x.u = Math.min(16, Math.max(0, +ev.target.value || 0)); }) }))
           : u.lo !== u.hi && h('label', 'Units', h('select.input', { 'data-k': 'u', onChange: (ev) => save((x) => { ev.target.value ? (x.u = +ev.target.value) : delete x.u; }) }, unitOptions(e, u, 'Not decided: '))),
         !room && uses.length > 0 && h('label', 'Counts for', h('select.input', { 'data-k': 'tag', onChange: (ev) => { const v = ev.target.value; save((x) => { v ? (x.tag = v) : delete x.tag; }); } }, h('option', { value: '' }, 'Best fit for my degree'), uses.map(([k, t]) => h('option', { value: k, selected: e.tag === k }, t)))));
-      const grading = asksGrade(e) && tagFor(e) !== 'saw' && !/intensive semester/i.test(e.custom) && gradeField(e.gr, (v) => save((x) => { v ? (x.gr = v) : delete x.gr; }), { 'data-k': 'gr' });
+      const grading = (asksGrade(e) || e.gr) && tagFor(e) !== 'saw' && !/intensive semester/i.test(e.custom) && gradeField(e.gr, (v) => save((x) => { v ? (x.gr = v) : delete x.gr; }), { 'data-k': 'gr' });
       const half = g && P.halfWith(e, list(term), D), set = [!room && (e.tag ? COUNTS_SHORT[e.tag] : g && countsFor([e, half].filter(Boolean).map((x) => resolve(x, term, D)), reqsView(S(), D).items, D)), e.u != null && u.lo !== u.hi && P.rangeText(u.v)].filter(Boolean).join(', '); // what the student has chosen shows while the options are closed
       mountIn(body,
         !chooses && notices,

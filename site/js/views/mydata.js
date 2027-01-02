@@ -57,7 +57,7 @@ async function wipe(store) {
   location.hash = '#/data'; location.reload();
 }
 
-export function downloadBackup(store) { saveFile(`yls-planner-backup-${dayIn(new Date())}.json`, 'application/json', makeBackup(store.get(), new Date(), changedAt())); markCopy('file'); toast('Backup downloaded.'); }
+export function downloadBackup(store) { saveFile(`yls-planner-backup-${dayIn(new Date())}.json`, 'application/json', makeBackup(store.get(), new Date(), changedAt())); markCopy('file'); toast('Backup made. Check that it is in your downloads.'); }
 
 export async function mount(el, { D, store, params }) {
   const coming = params[0] && params[0] !== 'backup', data = coming ? await decodeShare(params[0]) : null; if (coming && data?.kind !== 'newer') history.replaceState(history.state, '', '#/data'); // the private link does not stay in the address or the history, unless a reload is to open it
@@ -76,7 +76,7 @@ export async function mount(el, { D, store, params }) {
     if (store.get().v > 1) { toast(newer('What is saved on this device')); return false; }
     const had = (k) => { try { return localStorage.getItem(k); } catch { return null; } }, was = texts(), mine = holds(store.get(), D);
     if ((mine || Object.keys(store.get().bids).length) && !keepNow(store, safe, back)) { toast('This browser has no room to keep what is here now. Download a backup first.'); return false; }
-    const copies = had('yls-planner.copied'), then = changedAt(), undo = store.replaceAll(state); setChanged(at); back ? dropCopy('got') : markCopy('got'); drawKept(); drawMove();
+    const copies = had('yls-planner.copied'), then = changedAt(), undo = store.replaceAll(state); setChanged(at); back ? dropCopy('got') : markCopy('got'); drawKept(); drawMove(); mountIn(restoreSlot);
     toast(said, { label: 'Undo', onClick: () => { undo(); setChanged(then); try { copies === null ? localStorage.removeItem('yls-planner.copied') : localStorage.setItem('yls-planner.copied', copies); } catch {} name(); try { putTexts(was); } catch {} drawKept(); } });
   }
   // The same question for a link and for a file: which copy is newer, and what only one of them has. The main button is the one that costs nothing.

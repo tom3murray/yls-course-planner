@@ -91,7 +91,7 @@ export function wayTag(o, html, today = yaleDay(), { D, state } = {}) {
 export function wayIn(o, { D, html, state, status = state?.bids?.[o.t]?.status?.[o.crn], today = yaleDay() } = {}) {
   if (status === 'in') return '';
   const { id, bid, add } = phaseFor(o.t, today), early = isEarly(id), over = isOver(id), open = stillOpen(o, html, today), { clinic, asks, applied, first, only, shut } = gate(o, html), who = askWho(o);
-  if (status === 'wait' && id !== 'done') return `You are on the waitlist. Answer any offer you get.${firstClass(html) ? ' Coming to the first class counts for the waitlist.' : ''}`;
+  if (status === 'wait' && id !== 'done') return `You are on the waitlist. Answer any offer you get.${firstClass(html) ? ' Go to the first class, or you may lose your place.' : ''}`;
   const from = o.yl && D?.group?.get(o.g)?.yl?.from; if (from && from !== seasonOf(o.t)) return wasIn(o, D, state) ? `You took the first half in ${from}, and this is the second.` : `Only if you took it in ${from}. This is its second half.`; // the second term of a yearlong course
   if (!inMap(ENROLL, o.en)) return `${o.en === 'Not stated' || !o.en ? 'How to enroll is not stated here.' : `The catalog says “${o.en}”.`} Look at YLS:Courses.`; // no known way in, so no advice that could be wrong
   if (shut && id !== 'done' && !wasIn(o, D, state)) return shut;
@@ -110,13 +110,13 @@ export function wayIn(o, { D, html, state, status = state?.bids?.[o.t]?.status?.
   return `Bidding is over. You can add this class ${id === 'adddrop' ? `until ${then}` : then ?? 'in add/drop'} if a seat is free${o.wl ? ', or join its waitlist' : ''}.${by || ' Look for free seats on YLS:Courses.'}`;
 }
 /** The same in its first n sentences, for a place with little room. Where free seats show is left to the class details. */
-export const wayShort = (o, ctx, n = 2) => wayIn(o, ctx).split(/(?<=\.) /).filter((x) => !/^(?:YLS:Courses|Look for)/.test(x)).slice(0, n).join(' ');
+export const wayShort = (o, ctx, n = 2) => wayIn(o, ctx).split(/(?<=[^A-Z]\.) /).filter((x) => !/^(?:YLS:Courses|Look for)/.test(x)).slice(0, n).join(' ');
 /** What a class on the schedule still needs from the student, in a few words. '' when nothing. status: the student's own answer (In, Waitlisted, Not in). how: enrollHow(o). html: its description. */
 export function seatStep(o, id, status, how = '', html, D) {
   const from = o.yl && D?.group?.get(o.g)?.yl?.from; if (from && from !== seasonOf(o.t)) return ''; // its second half goes on for those who began, and nobody else gets in
   if (id === 'results' || id === 'adddrop') {
     const open = !status && stillOpen(o, html); if (open) return `Apply by ${date(open, FAR)}`;
-    if (status) return status === 'wait' && firstClass(html) ? 'Coming to the first class counts for the waitlist' : '';
+    if (status) return status === 'wait' && firstClass(html) ? 'Go to the first class, or you may lose your place' : '';
     const { asks, first, only } = gate(o, html); return first || only ? wayTag(o, html) : asks && ['clinic', 'permission'].includes(o.en) ? 'Ask if a place is still free' : '';
   }
   if (id === 'done' || status === 'in' || gate(o, html).first || !['limited', 'permission', 'clinic'].includes(o.en)) return ''; if (id === 'unknown') return o.en === 'limited' || addOver(o.t) ? '' : 'See how to apply';
