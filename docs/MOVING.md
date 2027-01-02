@@ -11,7 +11,7 @@ In the steps, `old-owner` and `new-owner` are the two GitHub accounts. You must 
    Settings are not copied. Do "When you inherit the site" in docs/HANDOVER.md for the new repository too. `MAINTAINERS` is a must if the new owner is an organization.
 2. **Switch it on.** In the new repository: Settings, Pages, Source: "GitHub Actions". Then the timer, which the updates run by: **Settings**, **Environments**, **New environment**, name it exactly `timer`, tick **Wait timer**, enter `60`, and save. Then the Actions tab: allow workflows if it asks.
 3. **Publish.** In the new repository: Actions, "Update and publish", Run workflow. No file has to be changed: the site takes its address from the name of the repository. Only for a domain of your own, first set the repository variable `SITE_URL` to it (Settings, Secrets and variables, Actions, Variables).
-   *Check:* "Update and publish" ends green, usually within an hour. If it is red, open the run: "Pick the code to publish" gives the reason.
+   *Check:* "Update and publish" ends green, usually within an hour. If it is red, open the run, and in it the job with a red cross ("Pick the code to publish", or one whose name begins with "Tests"), for the reason.
 4. **Try the new site.** Open `https://new-owner.github.io/yls-course-planner/`, choose a class, reload.
    *Check:* the class is still there. Under Actions, run "Clock" and "Self-check" once. Both end green.
 5. **Stop the old updates.** In the old repository, Actions: open "Update and publish", "Clock" and "Self-check", and choose "Disable workflow" for each. All three, because the self-check switches the clock on again.

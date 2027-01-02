@@ -21,32 +21,65 @@ env:
   SITE_URL: ${{ vars.SITE_URL || format('https://{0}.github.io/{1}', github.repository_owner, github.event.repository.name) }}
 jobs:
   # Code goes live only after it passed the tests. The tag "tested" remembers the last code that did. If main has other code, it is
-  # tested here; if it fails, the site keeps the tested code and still gets new course data. Data alone never runs the tests, so a
-  # test that ages cannot block updates.
-  test:
+  # tested here ("pick", "parts", "test"); if it fails, the site keeps the tested code and still gets new course data. Data alone never
+  # runs the tests, so a test that ages cannot block updates.
+  pick:
     if: github.event_name == 'schedule' || github.ref_name == github.event.repository.default_branch # started by hand from another branch, it does nothing
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 5
     permissions: { contents: read }
-    outputs: { code: '${{ steps.pick.outputs.code }}', data: '${{ steps.pick.outputs.data }}', passed: '${{ steps.pick.outputs.passed }}', failed: '${{ steps.pick.outputs.failed }}' }
+    outputs: { main: '${{ steps.pick.outputs.main }}', tested: '${{ steps.pick.outputs.tested }}', new: '${{ steps.pick.outputs.new }}' }
     steps:
       - run: git clone -q --depth 1 -b "$GITHUB_REF_NAME" "$REPO_URL" .
-      - name: Pick the code to publish
+      - name: Is there code that was not tested yet?
         id: pick
         run: |
-          main="$(git rev-parse HEAD)"; echo "data=$main" >> "$GITHUB_OUTPUT"
+          main="$(git rev-parse HEAD)"; echo "main=$main" >> "$GITHUB_OUTPUT"
           git fetch -q --depth 1 origin +refs/tags/tested:refs/tags/tested || echo "No code has been marked as tested yet."
-          tested="$(git rev-parse -q --verify 'refs/tags/tested^{commit}' || true)"
+          tested="$(git rev-parse -q --verify 'refs/tags/tested^{commit}' || true)"; echo "tested=$tested" >> "$GITHUB_OUTPUT"
           # What a run writes by itself is data. The other files in site/data are made by hand, so they count as code.
           if [ -n "$tested" ] && git diff --quiet "$tested" "$main" -- . ':!data' ':!site/data/core.json' ':!site/data/next.json' ':!site/data/past.json' ':!site/data/changes.json' ':!site/data/desc-*.json'; then
-            echo "This code already passed the tests."; echo "code=$main" >> "$GITHUB_OUTPUT"
-          elif timeout 30m bash scripts/test.sh; then
-            printf '%s\n' "code=$main" passed=yes >> "$GITHUB_OUTPUT"
+            echo "This code already passed the tests."
+          else echo "new=yes" >> "$GITHUB_OUTPUT"; fi
+
+  parts:
+    name: 'Tests: ${{ matrix.part }}'
+    needs: pick
+    if: needs.pick.outputs.new
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions: { contents: read }
+    strategy: { fail-fast: false, matrix: { part: [unit, catalog, faults, years, browser] } }
+    continue-on-error: true # "test" decides what a failure means
+    outputs: { unit: '${{ steps.run.outputs.unit }}', catalog: '${{ steps.run.outputs.catalog }}', faults: '${{ steps.run.outputs.faults }}', years: '${{ steps.run.outputs.years }}', browser: '${{ steps.run.outputs.browser }}' }
+    steps:
+      - id: run
+        env: { MAIN: '${{ needs.pick.outputs.main }}', PART: '${{ matrix.part }}' }
+        run: |
+          git init -q . && git fetch -q --depth 1 "$REPO_URL" "$MAIN" && git checkout -q "$MAIN"
+          bash scripts/test.sh "$PART" && echo "$PART=passed" >> "$GITHUB_OUTPUT"
+
+  test:
+    needs: [pick, parts]
+    if: ${{ !cancelled() && needs.pick.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    outputs: { code: '${{ steps.say.outputs.code }}', data: '${{ needs.pick.outputs.main }}', passed: '${{ steps.say.outputs.passed }}', failed: '${{ steps.say.outputs.failed }}' }
+    steps:
+      - name: Say which code goes live
+        id: say
+        env: { MAIN: '${{ needs.pick.outputs.main }}', TESTED: '${{ needs.pick.outputs.tested }}', NEW: '${{ needs.pick.outputs.new }}', PARTS: '${{ toJSON(needs.parts.outputs) }}' }
+        run: |
+          # A part that broke off or never ran has said nothing, and then the code has not passed.
+          passed() { for p in unit catalog faults years browser; do [ "$(jq -r ".$p // empty" <<< "$PARTS")" = passed ] || { echo "Not passed: $p"; return 1; }; done; }
+          if [ -z "$NEW" ]; then echo "code=$MAIN" >> "$GITHUB_OUTPUT"
+          elif passed; then printf '%s\n' "code=$MAIN" passed=yes >> "$GITHUB_OUTPUT"
           else
             echo "::error::The code on $GITHUB_REF_NAME did not pass the tests, so it is not published."
-            printf '%s\n' "code=$tested" failed=yes >> "$GITHUB_OUTPUT"
+            printf '%s\n' "code=$TESTED" failed=yes >> "$GITHUB_OUTPUT"
             # A push turns red, and GitHub tells whoever pushed. A timed run carries on, and the report says so.
-            [ "$GITHUB_EVENT_NAME" != push ] && [ -n "$tested" ]
+            [ "$GITHUB_EVENT_NAME" != push ] && [ -n "$TESTED" ]
           fi
 
   read:
@@ -177,8 +210,8 @@ jobs:
           bash "$RUNNER_TEMP/save-data.sh" "$RUNNER_TEMP/data" "$DATA"
 
   report:
-    needs: [test, read, build, deploy, save]
-    if: ${{ !cancelled() && needs.test.result != 'skipped' }}
+    needs: [pick, test, read, build, deploy, save]
+    if: ${{ !cancelled() && needs.pick.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: { contents: read, issues: write, actions: write }

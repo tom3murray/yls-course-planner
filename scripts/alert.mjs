@@ -8,18 +8,25 @@
 // of two tests landed in spam, so the self-check, a timed run, also turns red: GitHub's emails about that reached the inbox each time. Updates are
 // started by a bot, and nobody gets an email about those, so they speak up only if the self-check has not for three days.
 // The issue itself is the memory. Marks in its text hold: cause, since (the problem began), grave (updates stand still since), told,
-// toldgrave, about (what it concerns, if the reader says so), knows (what the messages so far were about), fresh (since when there is
-// something they were not about), and again (the message was about the same problem a few days earlier, in an issue that was closed since).
+// toldgrave (when somebody was last told that they do), about (everything that is wrong: each cause, and what it concerns if the reader says so),
+// knows (what the messages so far were about, with the day it was last seen; after 30 days without it, it is news again), fresh (since when
+// there is something they were not about), seen (the last word of the updater), and again (the message was about the same problem a few days earlier, in an issue that was closed since).
 // Uses the `gh` command with the workflow's own token (GH_TOKEN, GITHUB_REPOSITORY). RUN_URL links to the run.
 import { execFileSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
-import { say } from '../scraper/causes.mjs';
+import { say, CAUSES } from '../scraper/causes.mjs';
 /** "ann, @ben" -> ['ann', 'ben'] */
 export const names = (text) => (text ?? '').split(/[\s,;]+/).map((w) => w.replace(/^@/, '')).filter((w) => /^[a-z\d][a-z\d-]*$/i.test(w));
 const LABEL = 'catalog-update', DAY = 864e5, MARK = /\n*<!-- (\w+):(\S+) -->/g;
 const minor = (o) => o.ok || o.cause === 'tests'; // the course list itself is still updated
 const pack = (list) => [...new Set(list)].slice(-300).map(encodeURIComponent).join(','), unpack = (s) => (s ? s.split(',').map(decodeURIComponent) : []);
+/** knows: a Map of what was told -> the day (since 1970) on which it was last seen. */
+const known = (s, day) => new Map((s ? s.split(',') : []).map((x) => x.split('@')).map(([k, d]) => [decodeURIComponent(k), +(d ?? day)]).filter(([, d]) => day - d <= 30));
+const packKnown = (map) => [...map].sort((a, b) => a[1] - b[1]).slice(-300).map(([k, d]) => `${encodeURIComponent(k)}@${d}`).join(',');
+const dayOf = (now) => Math.floor(now / DAY), name = (c) => CAUSES[c]?.[0];
+/** The title names everything that is wrong, since an email shows little else. */
+const titled = ({ title, also = [] }) => { const all = [...new Set([title, ...also.map((p) => p.title)])].join('. Also: '); return all.length > 250 ? all.slice(0, 247) + '...' : all; };
 const marks = (body) => Object.fromEntries([...(body ?? '').matchAll(MARK)].map((m) => [m[1], m[2]]));
 const withMarks = (body, m) => (body ?? '').replace(MARK, '') + '\n\n' + Object.entries(m).filter(([, v]) => v).map(([k, v]) => `<!-- ${k}:${v} -->`).join('\n');
 
@@ -38,18 +45,21 @@ export const issues = (gh, repo) => {
   };
 };
 const tell = (api, n, who, words) => { api.assign(n, who); api.comment(n, `${who.map((w) => '@' + w).join(' ')} ${words}`); };
-/** Tells the maintainer about the open issue if it is time: after `wait`, again when a minor problem has become a grave one or concerns
- * something new, then monthly. */
+/** Tells the maintainer about the open issue if it is time: after `wait`, again when updates stand still that did not at the last message
+ * or when something else went wrong too, then monthly. */
 export function remind(api, issue, { who = [], wait = DAY, now = Date.now() } = {}) {
-  const m = marks(issue.body), old = (t) => now - Date.parse(t), worse = m.told && m.grave && !m.toldgrave && old(m.grave) >= wait;
+  const m = marks(issue.body), old = (t) => now - Date.parse(t), knows = known(m.knows, dayOf(now)), about = unpack(m.about);
+  const worse = m.told && m.grave && old(m.grave) >= wait && (!m.toldgrave || (Date.parse(m.toldgrave) < Date.parse(m.grave) && old(m.toldgrave) >= 7 * DAY));
   const more = m.told && m.fresh && old(m.fresh) >= wait && old(m.told) >= 3 * DAY;
   if (!(m.told ? worse || more || old(m.told) >= (m.again ? 7 : 30) * DAY : old(m.since ?? issue.created_at) >= wait)) return false;
-  tell(api, issue.number, who, `${issue.title}. ${m.since ? `This began on ${(m.grave ?? m.since).slice(0, 10)}. ` : ''}${more ? 'There is something new since the last message. ' : ''}What to do is at the top of this issue.`);
-  api.edit(issue.number, { body: withMarks(issue.body, { ...m, again: '', told: new Date(now).toISOString(), toldgrave: m.grave && 1, knows: pack([...unpack(m.knows), ...unpack(m.about)]), fresh: '' }) }); // after the comment: if that fails, the next run tries again
+  const added = m.told ? about.filter((x) => !knows.has(x)) : [], causes = added.map(name).filter(Boolean);
+  tell(api, issue.number, who, `${causes.length ? `New since the last message: ${causes.join('. ')}. ` : added.length ? 'There is something new since the last message. ' : ''}${causes.length ? 'Everything that is wrong now: ' : ''}${issue.title}. ${m.since ? `This began on ${((added.length && m.fresh) || m.grave || m.since).slice(0, 10)}. ` : ''}What to do is at the top of this issue.`);
+  for (const x of about) knows.set(x, dayOf(now));
+  api.edit(issue.number, { body: withMarks(issue.body, { ...m, again: '', told: new Date(now).toISOString(), toldgrave: m.grave ? new Date(now).toISOString() : m.toldgrave, knows: packKnown(knows), fresh: '' }) }); // after the comment: if that fails, the next run tries again
   return true;
 }
-/** outcome: {ok, cause, ...}; closes(cause): may this caller close it; wait: how long it stays silent. Returns what it did, and whether somebody was told. */
-export function alert(outcome, api, { run, closes = () => true, who = [], wait = 3 * DAY, now = Date.now() } = {}) {
+/** outcome: {ok, cause, ...}; closes(cause): may this caller close it; wait: how long it stays silent; updater: whether an update is speaking. Returns what it did, and whether somebody was told. */
+export function alert(outcome, api, { run, closes = () => true, who = [], wait = 3 * DAY, updater = false, now = Date.now() } = {}) {
   const list = api.latest(), open = list.find((i) => i.state === 'open'), before = marks(open?.body);
   if (!outcome.cause) {
     if (outcome.held || !open || !closes(before.cause)) return { did: 'nothing to do' };
@@ -59,12 +69,15 @@ export function alert(outcome, api, { run, closes = () => true, who = [], wait =
   }
   // While the site cannot be reached, a minor problem must not take the place of that. Links that lead nowhere give way to anything about the courses.
   if (open && minor(outcome) && !closes(before.cause) && (outcome.cause === 'links' || before.cause !== 'links')) return { did: 'nothing to do' };
+  // An updater that still writes here knows why the list is old, and everything else that is wrong. The self-check only sees that it is old.
+  if (outcome.cause === 'stale' && before.grave && before.cause !== 'stale' && now - Date.parse(before.seen) < 1.5 * DAY) return { did: 'nothing to do' };
   // An issue that told nobody serves again, so they do not pile up. A problem that comes back within a week of the message about it
   // is not announced again before that week is over; it gets an issue of its own, because GitHub sends an email when a known one reopens.
   const prev = open ? null : list[0], p = marks(prev?.body), old = open ?? (prev && (!p.told || p.again) ? prev : null), at = new Date(now).toISOString();
   if (p.told && p.cause === outcome.cause && now - Date.parse(p.told) < 7 * DAY) Object.assign(before, { told: p.told, toldgrave: p.toldgrave, knows: p.knows, again: 1 });
-  const about = [...(minor(outcome) ? [outcome.cause] : []), ...(outcome.about ?? [])], knows = new Set(unpack(before.knows)), news = before.told && about.some((x) => !knows.has(x));
-  const body = withMarks(text(outcome, run), { ...before, cause: outcome.cause, since: before.since ?? at, grave: minor(outcome) ? '' : before.grave ?? at, about: pack(about), fresh: news ? before.fresh ?? at : '' }), title = outcome.title;
+  const about = [outcome, ...(outcome.also ?? [])].flatMap((p) => [p.cause, ...(p.about ?? [])]), day = dayOf(now), knows = known(before.knows, day), news = before.told && about.some((x) => !knows.has(x));
+  for (const x of about) if (knows.has(x)) knows.set(x, day);
+  const body = withMarks(text(outcome, run), { ...before, seen: updater ? at : before.seen, cause: outcome.cause, since: before.since ?? at, grave: minor(outcome) ? '' : before.grave ?? at, about: pack(about), knows: packKnown(knows), fresh: news ? before.fresh ?? at : '' }), title = titled(outcome);
   const issue = old ? api.edit(old.number, { title, body, state: 'open' }) : api.open(title, body);
   return remind(api, { ...issue, title, body }, { who, wait, now }) ? { did: 'told the maintainer', told: true } : { did: open ? 'kept current' : 'opened, silent for now' };
 }
@@ -118,7 +131,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     if (open && remind(api, open, { who })) did = { did: 'told the maintainer', told: true };
   } else {
     out = verdict(await readFile(how, 'utf8').then(JSON.parse).catch(() => null), process.env);
-    did = alert(out, api, { run, who, closes: (c) => !['site', 'links'].includes(c) }); // only a look from outside can say that they are back
+    did = alert(out, api, { run, who, updater: true, closes: (c) => !['site', 'links'].includes(c) }); // only a look from outside can say that they are back
   }
   console.log(out?.cause ?? 'no problem', '->', did.did);
   if (process.env.GITHUB_EVENT_NAME === 'push' && [out, ...(out?.also ?? [])].some((p) => p?.cause === 'rulesFile')) { console.log('::error::data/degree-rules.json has a mistake. The issue says which.'); process.exitCode = 1; }
