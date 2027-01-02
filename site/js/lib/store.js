@@ -258,7 +258,8 @@ function records(was, now, cur, go) {
   for (const t of over) {
     if (cat && now.sched[t]?.done && was.sched[t] && !was.sched[t].done) { was.plan = on(was); finish(was, t, cat); was.plans.list[was.plans.active].plan = was.plan; delete was.plan; }
     const rec = on(cur)[t] ?? [];
-    for (const p of was.plans.list) if (!has(now, p)) { const own = (p.plan?.[t] ?? []).filter((e) => !in_(rec, e) && !(e.g && now.sched[t]?.done)).map(({ live, from, ...e }) => (now.sched[t]?.done ? e : { ...e, ask: 1 })); (p.plan ??= {})[t] = [...rec.filter((e) => e.g), ...own, ...rec.filter((e) => !e.g && in_(p.plan[t] ?? [], e))]; if (!p.plan[t].length) delete p.plan[t]; }
+    for (const p of was.plans.list) if (!has(now, p)) { const mine = p.plan?.[t] ?? [], g = (l) => (l ?? []).filter((e) => e.g), mineG = now.sched[t]?.done && g(takeBack(g(rec), g(on(now)[t]), g(mine))); /* recorded before: its own record, with what was said since. A course that was only planned is asked about in the versions that planned it */
+      const l = mineG ? [...mineG, ...rec.filter((e) => e.g && !e.ask && !in_(mineG, e)), ...mine.filter((e) => !e.g)] : [...rec.filter((e) => e.g), ...mine.filter((e) => !in_(rec, e)).map(({ live, from, ...e }) => ({ ...e, ask: 1 })), ...rec.filter((e) => !e.g && in_(mine, e))]; l.length ? ((p.plan ??= {})[t] = l) : delete p.plan?.[t]; }
   }
   const id = now.plans.list[now.plans.active].id, its = (x) => x.plans.list.find((p) => p.id === id)?.plan ?? on(x), out = go(); /* its: one version before and after, as the change may have been to put another on screen */ for (const p of out.plans.list) if (!has(now, p) && !has(was, p)) for (const t of over) { const g = (l) => (l ?? []).filter((e) => e.g), l = [...takeBack(g(its(was)[t]), g(its(now)[t]), g(p.plan?.[t])), ...(p.plan?.[t] ?? []).filter((e) => !e.g)]; /* own work is each version's own */ l.length ? ((p.plan ??= {})[t] = l) : delete p.plan?.[t]; }
   return out;

@@ -18,6 +18,10 @@ test('a version deleted before a semester ended comes back with questions, not w
   begin('2027-07-15', Y); what(); type(A, Y, { g: null, custom: 'Journal', u: 2 }); A.V.setActivePlan(0); A.S.togglePick(Y, '20002'); const u = A.V.removePlan(1); day('2028-01-10'); A.show(list(A, Z)); u();
   A.V.setActivePlan(1); assert.deepEqual(A.P.effectiveTerm(A.S.get(), Y, A.D).entries, []); assert.match(plans(Y)[1], /c\?/);
 });
+test('what one version only planned is asked about in that version alone, also after a deleted version is back', () => {
+  begin('2027-07-15', Y); type(A, Z, { g: 'e' }); what(); A.S.update('plan', (s) => A.N.edit(s, Z, A.D, (l) => { l.length = 0; })); day('2028-07-10'); A.show(list(A, '202803')); assert.deepEqual(plans(Z), ['e?', '']);
+  for (const [stay, drop] of [[1, 0], [0, 1]]) { A.V.setActivePlan(stay); const u = A.V.removePlan(drop); A.S.setNote('a', 'x' + drop); u(); assert.deepEqual(plans(Z), ['e?', '']); }
+});
 test('undo that only puts another version back on screen gives no version a course', () => {
   begin('2027-07-15', Y); what(); type(A, Z, { g: 'e' }); const u = A.V.setActivePlan(0); A.V.addPlan('Third'); A.V.setActivePlan(0); day('2028-07-10'); A.show(list(A, '202803')); (u ?? (() => {}))(); assert.ok(u, 'there is an undo'); assert.ok(!plans(Z).some((l) => l.split(',').includes('e')), plans(Z).join(' | '));
 });
