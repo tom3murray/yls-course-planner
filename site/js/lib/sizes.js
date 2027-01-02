@@ -1,6 +1,6 @@
 // Actual enrollment and seat caps of past classes, from data/enrollment.json. They came once from Yale's pages behind sign-in, and no program can fetch them again, so the site expects them to grow old:
 // sizesOld() is the one rule for that. A person who can sign in may still add terms with scripts/update-enrollment.mjs. The file holds {terms: {term: {crn: [enrolled, seats or 0]}}} and never the coming term.
-import { D as coreD, loadJSON } from './data.js';
+import { D as coreD, loadJSON, onNewList } from './data.js';
 import { surnames, termLabel } from './format.js';
 
 let terms = null, loading = null;
@@ -10,6 +10,7 @@ export const loadSizes = () => (loading ??= loadJSON('enrollment.json').then((j)
   if (!j?.terms || typeof j.terms !== 'object') throw new Error('enrollment.json has no terms');
   terms = j.terms; dispatchEvent(new CustomEvent('sizes-changed')); return true;
 }).catch((e) => { console.warn(e); loading = null; return false; }));
+onNewList(async () => { const j = terms && (await loadJSON('enrollment.json')); return () => { if (j?.terms) terms = j.terms; }; });
 export const sizesLoaded = () => !!terms;
 /** Do we have the numbers of this term? A term may stand in the file before it has any. */
 const counted = new WeakMap(); export const sized = (t) => { const x = terms?.[t]; if (!x) return false; if (!counted.has(x)) counted.set(x, Object.values(x).some((r) => r?.[0] > 0)); return counted.get(x); };

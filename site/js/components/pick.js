@@ -11,7 +11,7 @@ import { lastSizes, sizeIn, sizeSaid, whoIn, workFor } from '../lib/usual.js';
 import { NO_EXP, catchesOf, courseCatches, nextCatch, noExp } from '../lib/catches.js';
 import { missingPre, preNote, sameIn, sameWords, siblingOf } from '../lib/relations.js';
 import { isBlackLetter } from '../lib/blackletter.js';
-import { loadDesc } from '../lib/data.js';
+import { loadDesc, onNewList } from '../lib/data.js';
 import { descNode } from '../lib/desc.js';
 import { clashesWith } from '../lib/schedule.js';
 import { norm } from '../lib/search.js';
@@ -25,7 +25,7 @@ import { SAYS, explain } from './term.js';
 import { ALSO, bothOf, countsFor, reopened, nameOf, progress, reqsView, courseList, missing, oneClinic, fitsFor, gapText, covered, linedUp, clinicKey, openTerms, inTime, reach, lateText, lineOf, PAPER_IDS } from './reqs.js';
 import { AGAIN, subscribe } from '../lib/store.js';
 export { bothOf, FITS } from './reqs.js';
-let seen = null; subscribe(() => { seen = null; }); // the checklist, worked out once after each change
+let seen = null; subscribe(() => { seen = null; }); onNewList(() => () => { seen = null; }); // the checklist, worked out once after each change, and for each list
 
 const btn = (cls, text, onClick, props) => h('button.btn' + cls, { type: 'button', onClick, ...props }, text);
 const count = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
