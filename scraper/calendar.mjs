@@ -26,7 +26,9 @@ export function readYear(text, year) {
   return { terms, notes, torn: Object.fromEntries(torn.filter(([c]) => terms[c])) };
 }
 function datesOf(rows, season, torn = () => {}) {
-  const find = (re) => rows.find((r) => re.test(r.what)), day = (re) => find(re)?.a, resume = rows.find((r) => /classes resume/i.test(r.what))?.a, t = { start: day(/term begins|classes,? begin/i), end: day(/classes end/i), exams: [day(/exam(ination)?s? period begins/i), day(/exam(ination)?s? period ends/i)], noClass: [], swaps: [] };
+  // Rows for another group ("Classes begin for LL.M. students") say nothing about J.D. students, and of two different days for one date neither is believed.
+  const OTHERS = /\bLL\.? ?M|J\.? ?S\.? ?D|M\.? ?S\.? ?L|ph\.? ?d|graduate (student|program)|exchange|visiting|transfer student|orientation/i, mine = rows.filter((r) => !OTHERS.test(r.what));
+  const day = (re) => { const l = [...new Set(mine.filter((r) => re.test(r.what)).map((r) => r.a))]; return l.length === 1 ? l[0] : undefined; }, resume = mine.find((r) => /classes resume/i.test(r.what))?.a, t = { start: day(/term begins|classes,? begin/i), end: day(/classes end/i), exams: [day(/exam(ination)?s? period begins/i), day(/exam(ination)?s? period ends/i)], noClass: [], swaps: [] };
   const off = new Set();
   for (const r of rows) {
     if (/no classes|classes (do|will) not meet|thanksgiving break/i.test(r.what)) between(r.a, r.b).forEach((d) => off.add(d));
@@ -35,7 +37,7 @@ function datesOf(rows, season, torn = () => {}) {
     const sw = /(?:only )?(mon|tues|wednes|thurs|fri)day classes (?:will )?meet/i.exec(r.what); if (sw) t.swaps.push([r.a, DAYS.indexOf(sw[1].slice(0, 3).toLowerCase())]);
   }
   t.noClass = [...off].filter((d) => d >= t.start && d <= t.end).sort(); t.swaps.sort();
-  const days = (re) => [...new Set(rows.filter((r) => re.test(r.what)).map((r) => r.a))], a = days(/add\/drop (period )?(opens|begins)/i), b = days(/add\/drop (period )?(closes|ends)/i); // two rows that disagree: neither is believed
+  const days = (re) => [...new Set(mine.filter((r) => re.test(r.what)).map((r) => r.a))], a = days(/add\/drop (period )?(opens|begins)/i), b = days(/add\/drop (period )?(closes|ends)/i); // two rows that disagree: neither is believed
   for (const [l, what] of [[a, 'begins'], [b, 'ends']]) if (l.length > 1) torn(`add/drop ${what} on ${l.join(' and on ')}`); if (a.length === 1 && b.length === 1 && b[0] > a[0]) t.adddrop = [a[0], b[0]];
   return t;
 }

@@ -53,11 +53,13 @@ export const withYears = (r) => counted(r) + (['some', 'past'].includes(r.level)
 const gone = (x) => (x.last ? `Not lately, last in ${termLabel(x.last)}` : 'Not offered lately');
 /** What `regular` means, and its opposite, as headings and filters say it. */
 export const MOSTLY = `Ran every or most of the last ${LAST} years`, RARELY = `Ran less often in the last ${LAST} years, or new`;
+/** Beside a season that is counted, the one chance of the other: "Ran in its one fall so far". */
+const once = (x, s) => (x[s].level === 'new' && x[s].ran && SIDES.some((o) => o !== s && x[o].ran && x[o].level !== 'new') ? `Ran in its one ${s} so far` : '');
 /** Both seasons in a row: "Every fall (4 of the last 4), some springs (2 of the last 4)". */
-export const runsWords = (g, D) => { const x = record(g, D), l = [...new Set(SIDES.map((s) => brief(x[s])).filter(Boolean))]; return l.length ? l.map((t, i) => (i ? low(t) : t)).join(', ') : gone(x); };
+export const runsWords = (g, D) => { const x = record(g, D), l = [...new Set(SIDES.map((s) => once(x, s) || brief(x[s])).filter(Boolean))]; return l.length ? l.map((t, i) => (i ? low(t) : t)).join(', ') : gone(x); };
 /** Both seasons in a sentence: "Ran 4 of the last 4 falls and 2 of the last 4 springs". this_: said beside a class of the latest term, which the count holds too. */
 export function ranWords(g, D, this_) {
-  const x = record(g, D), l = [...new Set(SIDES.filter((s) => x[s].ran || (x[s].level === 'new' && !x[s].of)).map((s) => counted(x[s]) + (this_ && s === seasonOf(D.next) && x[s].ran && x[s].level !== 'new' ? ', including this one' : '')))];
+  const x = record(g, D), l = [...new Set(SIDES.filter((s) => x[s].ran || (x[s].level === 'new' && !x[s].of)).map((s) => (once(x, s) || counted(x[s])) + (this_ && s === seasonOf(D.next) && D.covered?.includes(D.next) && x[s].ran && x[s].level !== 'new' ? ', including this one' : '')))];
   return l.length ? l.map((t, i) => (i ? t.replace(/^Ran /, '').replace(/^New/, 'new') : t)).join(/this one$/.test(l[0]) ? ', and ' : ' and ') : gone(x);
 }
 /** What speaks against a season, by the record alone: "Has not run in a fall lately", or ''. */

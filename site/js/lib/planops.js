@@ -177,16 +177,18 @@ export function conflict(gid, when, prof, D, open = [], state = get()) {
     return answer('no', `${name} is not listed in ${L}`, `The catalog lists this course for ${L} with ${people([...new Set(l.flatMap((x) => x.prof))])}, not with ${prof}.`);
   }
   const y = year(); if (y) return y; const two = term && pairIn(g, term, state, D); if (two) return answer('two', two.short, two.long);
-  if (!lately(r[s])) return answer('season', notIn(r[s]), `${withYears(r[s])}.${r[o].ran && r[s].level !== 'new' ? ` ${withYears(r[o])}.` : ''}`);
+  const untried = !r[s].of && r[o].ran > 0; // no such term since the course began: nothing speaks against it
+  if (!untried && !lately(r[s])) return answer('season', notIn(r[s]), `${withYears(r[s])}.${r[o].ran && r[s].level !== 'new' ? ` ${withYears(r[o])}.` : ''}`);
   if (!prof) return null; if (lastTaught(prof, D) && !teachesHere(prof, D)) return answer('prof', `${name} has not taught at YLS lately`, `The last class that ${prof} taught at YLS was in ${termLabel(lastTaught(prof, D))}.`);
-  const mine = all.find((x) => x.name === prof)?.terms ?? [], within = (k) => windowOf(k, D).filter((t) => mine.includes(t)); if (within(s).length) return null;
+  const mine = all.find((x) => x.name === prof)?.terms ?? [], within = (k) => windowOf(k, D).filter((t) => mine.includes(t)); if (untried || within(s).length) return null;
   const there = within(o), others = [...new Set(recordOf(g, D).filter((x) => r[s].terms.includes(x.t)).reverse().flatMap((x) => x.prof))].filter((n) => teachesHere(n, D));
   return answer('prof', `${name} has not taught it in a ${s} lately`, `${there.length ? `${prof} taught it in ${andList(there.map(termLabel))}` : mine.length ? `${prof} last taught it in ${termLabel(mine.at(-1))}` : `Our record has no class of this course with ${prof}`}.${others.length ? ` In ${s} it was taught by ${surnames(others)}.` : ''}`);
 }
 /** For a coming term that is not posted: the plain fact where the record of this season is thin, and nothing else speaks against it: {short, long}, else null. "Ran 2 of the last 4 falls", or "New in Fall 2026". */
 export function unsureIn(gid, term, D, state = get()) {
   const g = D.group.get(gid), s = seasonOf(String(term)); if (!g || !/^\d{4}0[13]$/.test(term) || D.term.has(term) || term < D.next || (g.yl && startOf(state, gid, term, D)) || ![null, 'two'].includes(conflict(gid, term, null, D, [], state)?.level ?? null)) return null;
-  const r = record(g, D)[s]; return ['some', 'new'].includes(r.level) ? { short: counted(r), long: `${withYears(r)}.${D.freshness?.old ? '' /* nobody knows what was posted since our list was read */ : ` ${termLabel(term)} is not ${D.posting?.some((p) => p.code === term) ? 'fully ' : ''}posted yet.`}` } : null;
+  const x = record(g, D), r = x[s]; if (!r.of && x[OTHER[s]].ran && !D.freshness?.old) return { short: `No ${s} since it began`, long: `This course began in ${termLabel(x[OTHER[s]].first || x.last)}, and there has been no ${s} since. ${termLabel(term)} is not ${D.posting?.some((p) => p.code === term) ? 'fully ' : ''}posted yet.` };
+  return ['some', 'new'].includes(r.level) ? { short: counted(r), long: `${withYears(r)}.${D.freshness?.old ? '' /* nobody knows what was posted since our list was read */ : ` ${termLabel(term)} is not ${D.posting?.some((p) => p.code === term) ? 'fully ' : ''}posted yet.`}` } : null;
 }
 export const placedIn = (state, terms) => { const m = new Map(); for (const t of terms) for (const e of state.plan[t] ?? []) if (e.g) m.has(e.g) ? m.get(e.g).push(t) : m.set(e.g, [t]); return m; };
 

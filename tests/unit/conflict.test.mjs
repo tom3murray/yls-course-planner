@@ -6,7 +6,9 @@ const season = (t) => (t.endsWith('3') ? 'fall' : 'spring'),
   rec = (g) => { const was = D.groups.find((x) => x.id === g.was)?.off ?? []; return [...was.filter((o) => o.t < g.off[0].t), ...g.off]; }, // a divided class also ran while it was whole
   ran = (g, s) => new Set(rec(g).filter((o) => season(o.t) === s).map((o) => o.t)).size;
 const open = Array.from({ length: 5 }, (_, i) => P.addTerms(D.next, i + 1)), termsIn = (s) => open.filter((t) => season(t) === s);
-const win = (s) => D.terms.map((t) => t.code).filter((t) => season(t) === s).sort().slice(-4), lost = (g, s) => !win(s).slice(-2).some((t) => rec(g).some((o) => o.t === t)) && !(win(s).filter((t) => rec(g).some((o) => o.t === t)).length > 2); // three of four is most, whatever the last two say
+// The course began after the last term of this season, so nothing is known about it there.
+const untried = (g, s) => { const first = rec(g).map((o) => o.t).sort()[0], all = D.terms.map((t) => t.code).sort(); return !!first && first > all[0] && !all.some((t) => season(t) === s && t >= first); };
+const win = (s) => D.terms.map((t) => t.code).filter((t) => season(t) === s).sort().slice(-4), lost = (g, s) => !win(s).slice(-2).some((t) => rec(g).some((o) => o.t === t)) && !(win(s).filter((t) => rec(g).some((o) => o.t === t)).length > 2) && !untried(g, s); // three of four is most, whatever the last two say
 const gid = (title) => D.groups.find((g) => g.title === title).id, at = (g, t, prof) => { const c = P.conflict(g, t, prof, D, open); return c && [c.level, c.short, c.better]; };
 
 
@@ -32,6 +34,7 @@ test('every course, both seasons: a warning whenever it ran in neither of the la
 test('every professor of every course: a plain fact when they taught it in none of the last four of that season, never else, and the better term fits them', () => {
   let n = 0;
   for (const g of D.groups) for (const who of new Set(rec(g).flatMap((o) => o.prof))) for (const s of SIDES) for (const t of [s, ...termsIn(s)]) {
+    if (!g.yl && untried(g, s)) { const c = P.conflict(g.id, t, who, D, open); assert.ok(!c || c.short.endsWith('has not taught at YLS lately'), g.id); continue; } // nobody has had the chance yet
     const c = P.conflict(g.id, t, who, D, open), at = `${g.id}, ${who}, ${t}`, mine = rec(g).filter((o) => o.prof.includes(who)).map((o) => o.t).sort(), left = !teachesHere(who, D), here = !left && mine.some((x) => win(s).includes(x));
     if (!['season', 'year'].includes(c?.level)) assert.equal(c?.level === 'prof', !here, at);
     if (c?.level === 'prof') { n++; assert.match(c.short, left ? / has not taught at YLS lately$/ : new RegExp(` has not taught it in a ${s} lately$`), at); assert.ok(c.long.includes(who) && (left ? c.long.includes(lastTaught(who, D).slice(0, 4)) : c.long.startsWith(who) && c.long.includes(mine.at(-1).slice(0, 4))), at); }

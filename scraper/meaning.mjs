@@ -84,7 +84,7 @@ export function translate(rows, prev, lists, mem, now = Date.now(), past = new M
     }
     for (const [t, l] of strange) issues.push({ kind, token: t, n: l.length, text: `${K.name} ${typeof t === 'string' && t[0] === '#' ? `number ${t.slice(1)}` : `"${t}"`} on ${l.length} class${l.length === 1 ? '' : 'es'}, for example CRN ${l[0].crn}` });
     // What was learned is a good guess, not knowledge. It is reported for a month.
-    if (kind !== 'status') for (const t of new Set(said.values())) if (t && K.words.get(key(t)) === undefined && learned[t] !== undefined) issues.push({ kind, token: t, n: 0, mild: true, text: `${K.name} ${t[0] === '#' ? `number ${t.slice(1)}` : `"${t}"`} is new and is read as ${show(kind, learned[t])}, judging by its words or its classes` });
+    if (kind !== 'status') for (const t of new Set(said.values())) if (t && K.words.get(key(t)) === undefined && learned[t] !== undefined) issues.push({ kind, token: t, n: 0, mild: true, text: `${K.name} ${t[0] === '#' ? `number ${t.slice(1)}` : `"${t}"`} is new and ${kind === 'grade' ? `probably means ${show(kind, learned[t])}. Where too many classes would change at once, the website does not state their grading` : `is read as ${show(kind, learned[t])}, judging by its words or its classes`}` });
     if (list) mem.lists[kind] = { ...list };
   }
 

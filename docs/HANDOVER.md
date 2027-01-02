@@ -8,7 +8,7 @@ For the student who takes this over. You do not need to program. You need a free
 
 | When | What |
 |---|---|
-| Never | **Do not delete or rename the GitHub account or the repository**, and do not transfer it. The web address contains both names. Students' plans are stored under that address, and would be out of reach at once. |
+| Never | **Do not delete or rename the GitHub account or the repository**, and do not transfer it. The web address contains both names. Students' plans are stored under that address, and would be out of reach at once. The old name would also become free, and a stranger who takes it could put any page at the address that students have saved. |
 | Once, when you inherit it | The list below. |
 | An email from GitHub comes | Open **Issues** and do what the note says. Most notes close by themselves. |
 | August and January, five minutes | Open the site. Is it the right semester? Does **About this site** say that the list was read today? Send yourself a test. |

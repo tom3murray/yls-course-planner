@@ -1,6 +1,9 @@
 // Reads data/degree-rules.json, the one file with the numbers of the degree, and says in plain words what is wrong with it. -> what the site gets in core.json.
 const IDS = { criminal: 'crim', professionalResponsibility: 'pr', experiential: 'exp', crossCultural: 'ccc', analyticWriting: 'saw', substantialPaper: 'sp', secondTermGraded: 'graded2', graded: 'graded', scheduled: 'classroom', afterFirstTerm: 'afterfirst', terms: 'terms' };
 const LIMIT = { units: [60, 120], min: [6, 16], max: [12, 24], terms: [4, 8] }; // a slip of the finger is no new rule
+// The numbers of 2026. One that is more than twice or less than half of it is taken for a slip as well (6 typed as 60).
+const IN_2026 = { afterFirst: 66, first: 17, classroom: 64, graded: 51, graded2: 9, pr: 2, exp: 6, saw: 3, sp: 2, research: 10, researchTerm: 6, readingTerm: 3, oneProf: 3, groups: 4, student: 5, outside: 12, oneOutside: 4, language: 6, intensive: 12, intensiveGraded: 3, visit: 24, visitTerms: 2, transfer: 28, transferTerms: 4 };
+const limit = (k) => LIMIT[k] ?? (IN_2026[k] ? [Math.floor(IN_2026[k] / 2), IN_2026[k] * 2 + 1] : [0, 100]);
 export const NUMBERS = ['units', 'afterFirst', 'first', 'classroom', 'terms', 'min', 'max', 'graded', 'graded2', 'pr', 'exp', 'saw', 'sp', 'research', 'researchTerm', 'readingTerm', 'oneProf', 'groups', 'student', 'outside', 'oneOutside', 'language', 'intensive', 'intensiveGraded', 'visit', 'visitTerms', 'transfer', 'transferTerms'];
 // What may stand in each part. A misspelt name would otherwise be passed over without a word.
 const START = 'classes starting', NAMES = { top: ['how to change this file', 'bulletin', 'compared', 'numbers', 'dropped', 'added'], bulletin: ['means', 'is'], number: ['means', 'is'], entry: [START, 'is'], dropped: ['rule', START], added: ['id', 'title', START, 'courses needed', 'units needed', 'courses that count', 'explain', 'source'] };
@@ -12,7 +15,7 @@ export function readDegree(file) {
   const year = part('bulletin').is; if (!Number.isInteger(year) || year < 2020 || year > 2100) bad.push(`"bulletin" must be the year its fall is in, such as 2026, not ${JSON.stringify(year)}`);
   const numbers = {}; for (const k of NUMBERS) {
     const l = numbersIn[k] === undefined ? null : known(numbersIn[k], 'number', `"${k}"`).is; if (!Array.isArray(l) || !l.length) { bad.push(`The number "${k}" is missing`); continue; }
-    numbers[k] = l.map((y) => { const x = known(y, 'entry', `"${k}"`); const [lo, hi] = LIMIT[k] ?? [0, 100]; if (typeof x.is !== 'number' || !(x.is >= lo && x.is <= hi)) bad.push(`"${k}" must be a number from ${lo} to ${hi}, without quotation marks, not ${JSON.stringify(x.is)}`); return [term(x, `"${k}"`), x.is]; }).sort((a, b) => (a[0] < b[0] ? -1 : 1));
+    numbers[k] = l.map((y) => { const x = known(y, 'entry', `"${k}"`); const [lo, hi] = limit(k); if (typeof x.is !== 'number' || !(x.is >= lo && x.is <= hi)) bad.push(`"${k}" must be a number from ${lo} to ${hi}, without quotation marks, not ${JSON.stringify(x.is)}. If the rule really is so, widen LIMIT in scripts/degree.mjs`); return [term(x, `"${k}"`), x.is]; }).sort((a, b) => (a[0] < b[0] ? -1 : 1));
     if (numbers[k][0][0] !== '') bad.push(`The first entry of "${k}" must have no "classes starting", so that it holds for everyone before`); if (new Set(numbers[k].map((x) => x[0])).size < l.length) bad.push(`"${k}" has two numbers for the same classes`);
   }
   for (const k of Object.keys(numbersIn)) if (!NUMBERS.includes(k)) bad.push(`There is no number called "${k}". New requirements go under "added"`);

@@ -182,7 +182,7 @@ export const termIn = (season, t) => (seasonOf(t) === season ? t : nextTermCode(
 export function wantedFor(state, D, items) {
   const at = nextTermCode(D.next), room = roomOf(state, D), get = (id) => items.find((i) => i.id === id), exp = get('exp');
   const l = join(room.map((e) => ({ ...resolve(e, e.season === 'either' ? at : termIn(e.season, at), D, e.season === 'either'), alone: isFieldwork(e, at, D) && partners(e, at, D, room).length > 0 })).map((x) => (x.year ? { ...x, u: x.year, hi: x.year } : x)), D); // without a term yet, a yearlong course stands for both of its terms
-  const jobs = assign(l, D.next, { pr: get('pr').status !== 'short', exp: () => exp.have + exp.planned });
+  const jobs = assign(l, D.next, { pr: get('pr')?.status !== 'short', exp: () => (exp ? exp.have + exp.planned : Infinity) });
   return l.map((x) => [{ ...x, shaky: ['pr', 'exp', 'ccc'].filter((id) => x.g && x.req.includes(id) && D.group.has(x.g) && !steady(D.group.get(x.g), id)) }, jobs.get(x)]); // shaky: what it did not count for every time
 }
 // Is it certain that a course carries a mark such as `pr`? A later term has no listing yet, and some courses carried the mark only in some years.

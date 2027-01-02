@@ -6,7 +6,7 @@ const D = indexCore(JSON.parse(readFileSync(new URL('../fixtures/core.json', imp
 const me = (plan = {}, p = {}) => { const s = blank(); Object.assign(s.profile, { start: '202603', grad: '202901', ...p }); s.plan = plan; return s; };
 
 test('a course with a thin record says so on its card, and the line on top counts it', () => {
-  let n = 0; for (const g of D.groups) for (const t of AHEAD) { const s = me({ [t]: [{ g: g.id }] }), on = dependsOn({ g: g.id }, t, s, D), r = g.record[t.endsWith('03') ? 'fall' : 'spring']; if (g.yl) continue; if (on?.k === 'run') { n++; assert.ok(!['every', 'most'].includes(r.level), g.id); assert.ok([counted(r), notIn(r)].includes(on.text), `${g.id} ${t}: ${on.text}`); } else assert.ok(on || ['every', 'most'].includes(r.level), `${g.id} ${t}`); }
+  let n = 0; for (const g of D.groups) for (const t of AHEAD) { const s = me({ [t]: [{ g: g.id }] }), on = dependsOn({ g: g.id }, t, s, D), r = g.record[t.endsWith('03') ? 'fall' : 'spring']; if (g.yl) continue; if (on?.k === 'run') { n++; assert.ok(!['every', 'most'].includes(r.level), g.id); assert.ok([counted(r), notIn(r), `No ${r.season} since it began`].includes(on.text), `${g.id} ${t}: ${on.text}`); } else assert.ok(on || ['every', 'most'].includes(r.level), `${g.id} ${t}`); }
   assert.ok(n > 50, String(n));
   const u = { need: 83, have: 17, planned: 66 }, row = { id: 'pr', status: 'ontrack', have: 0, planned: 1, unsure: 'x' };
   assert.equal(summary({ units: u, open: [], rest: [row], may: 2 }), 'All planned, but 1 requirement is not certain and 2 courses may not run'); assert.equal(summary({ units: u, open: [], rest: [], may: 1 }), 'All planned, but 1 course may not run');

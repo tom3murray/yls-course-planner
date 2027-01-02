@@ -16,7 +16,7 @@ export const EVENTS = {
   },
   'graded classes become Mandatory Credit/Fail': async (w) => {
     await day(w, 0, copy()); const graded = A.filter((c) => c.gradeMode === 1), f = { ...rows((x) => { if (C(x).GradeModeId === 1) C(x).GradeModeId = 4; }), lists: { DataActionGetGradeMode_List: { 1: 'Graded', 2: 'Graded Or Credit/Fail', 3: 'Credit or Fail', 4: 'Mandatory Credit/Fail' } } };
-    for (const d of [1, 2]) { const r = await day(w, d, copy(), f); assert.ok(r.outcome.cause); assert.ok(graded.every((c) => off(r, c.crn).gm === 3)); } return 'read as credit or fail';
+    for (const d of [1, 2]) { const r = await day(w, d, copy(), f); assert.ok(r.outcome.cause); assert.match(r.outcome.detail, /Mandatory Credit\/Fail/); assert.ok(graded.every((c) => [0, 3].includes(off(r, c.crn).gm))); } return 'no class is called graded, and it is reported';
   },
   'open classes become Enrollment Closed': async (w) => {
     await day(w, 0, copy()); const r = await day(w, 1, copy(), rows((x) => { if (S(x).EnrollmentType.Label === 'Open Enrollment') S(x).EnrollmentType = { Id: 9, Label: 'Enrollment Closed' }; }));

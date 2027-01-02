@@ -142,7 +142,8 @@ await writeFile(new URL('changes.json', OUT), `{"logAt":${JSON.stringify(status.
 if (unknownReqs.size) notes.push(`Requirements shown in the catalog's words: ${[...unknownReqs.values()].join(', ')}.`);
 // What the maintainer should know, added to the report of the reading. A problem of the reading itself comes first. Building twice adds it once.
 const few = (l) => `${l.slice(0, 8).join('. ')}${l.length > 8 ? `. And ${l.length - 8} more` : ''}.`, vanished = [...new Set(Object.entries(lost).filter(([t]) => t === next).flatMap(([, k]) => inWords(k)))];
-const found = [slip && say('rulesFile', slip), stood.length && say('stored', few(stood)), vanished.length && say('words', `${terms.at(-1).label}: ${vanished.join(', ')}.`), left.length && say('items', few(left))].filter(Boolean);
+const titles = new Set([...groups.values()].map((g) => g.title).concat(offerings.map((o) => o.title)).filter(Boolean).map((t) => t.trim().toLowerCase())), unmet = [...new Set((degree.added ?? []).flatMap((x) => x.titles ?? []))].filter((t) => !titles.has(t.trim().toLowerCase())); // a slip in "courses that count"
+const found = [slip && say('rulesFile', slip), unmet.length && say('rulesTitle', unmet.map((t) => `"${t}"`).join(', ')), stood.length && say('stored', few(stood)), vanished.length && say('words', `${terms.at(-1).label}: ${vanished.join(', ')}.`), left.length && say('items', few(left))].filter(Boolean);
 for (const x of [...found.map((f) => `WARNING ${f.title}: ${f.detail}`), ...notes]) console.log(x);
 if (process.env.OUTCOME_FILE) try {
   const was = await readFile(process.env.OUTCOME_FILE, 'utf8').then(JSON.parse).catch(() => ({ ok: true, cause: null })), fresh = found.filter((f) => ![was, ...(was.also ?? [])].some((x) => x.cause === f.cause && x.detail === f.detail)), first = was.ok && !was.cause && !was.held ? fresh.shift() : null;
