@@ -11,3 +11,6 @@ test('every file of chaos tests belongs to a part', () => {
   for (const f of readdirSync(new URL('../chaos/', import.meta.url)).filter((x) => x.endsWith('.mjs')).map((x) => x.slice(0, -4))) assert.ok(helpers.includes(f) || new RegExp(`\\b${f}\\b`).test(sh.slice(sh.indexOf('for part'))), f);
   assert.match(at('tests/chaos/years.mjs'), /events/);
 });
+test('no workflow names a version of an add-on action, since GitHub retires each one after a few years, nor an action of anybody else', () => {
+  for (const f of readdirSync(new URL('../../.github/workflows/', import.meta.url))) for (const [, a] of at('.github/workflows/' + f).matchAll(/uses: *(\S+)/g)) assert.match(a, /^actions\/(upload-artifact|upload-pages-artifact|deploy-pages)@main$/, f);
+});

@@ -3,8 +3,9 @@ name: Update and publish
 # GitHub drops most timed runs and any of the three may be the one that runs. The price: GitHub sends an email for each of these that fails.
 # test (which code may go live) -> read (no write access) -> build and check, with nothing installed -> deploy the exact files that were
 # checked, save the data -> report. Packages from npm run in "test" and "read" only, on machines of their own.
-# Plain commands on purpose: GitHub retires add-on actions every year or two, and then a job that names one cannot start.
-# Only the hand-over of files and the publishing itself still need them. "report" and health.yml need none. See docs/RESILIENCE.md.
+# Plain commands on purpose: GitHub retires versions of its add-on actions every few years, and then a job that names one cannot start.
+# Only the hand-over of files and the publishing itself still need them, and those are GitHub's own. They are named without a version
+# ("@main") against the usual advice: a version is sure to be retired while nobody looks after this, the newest one never is. "report" and health.yml need none. See docs/RESILIENCE.md.
 on:
   push: { branches: [main] }
   schedule:
@@ -114,9 +115,9 @@ jobs:
           OUTCOME_FILE= timeout 3m node scripts/good-rules.mjs || true # "build" reports a mistake
           command -v pdftotext > /dev/null || timeout 2m sudo apt-get install -y -qq poppler-utils > /dev/null || true # a later year's calendar is only a PDF
           timeout 3m node scraper/yearly.mjs || echo "::warning::The calendar and the degree rules were not read. The stored ones stay."
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@main
         with: { name: reading, path: '${{ runner.temp }}/out/data', retention-days: 7 }
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@main
         if: always()
         with: { name: outcome, path: '${{ runner.temp }}/outcome.json', retention-days: 7, if-no-files-found: ignore }
 
@@ -167,15 +168,15 @@ jobs:
           cp "$out/data/raw/_status.json" "$out/site/data/status.json" # when each part was read, for the next run
           # The workflow is always the newest, the code may be the last that passed its tests. A script that is new here may be missing there.
           if [ -f scripts/address.mjs ]; then node scripts/address.mjs "$out/site"; fi
-      - uses: actions/upload-pages-artifact@v5
+      - uses: actions/upload-pages-artifact@main
         with: { path: '${{ runner.temp }}/out/site' }
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@main
         with: { name: catalog, path: '${{ runner.temp }}/out/data', retention-days: 7 }
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@main
         if: always()
         with: { name: outcome-checked, path: '${{ runner.temp }}/outcome.json', retention-days: 7, if-no-files-found: ignore }
 
-  # If GitHub retires one of the actions above or the one below, no job that names it can start, the live site stays, and "report" says so.
+  # If one of the actions above or the one below fails or is gone, the live site stays, and "report" says so.
   deploy:
     needs: build
     if: ${{ !cancelled() && needs.build.result == 'success' }}
@@ -185,7 +186,7 @@ jobs:
     environment: { name: github-pages, url: '${{ steps.deploy.outputs.page_url }}' }
     steps:
       - id: deploy
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@main
 
   save:
     needs: [test, build]
