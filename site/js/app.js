@@ -98,7 +98,7 @@ async function route(again) {
 const aged = () => import('./components/age.js').then((m) => m.showAge(D, main)).then((wrong) => wrong && (inUse() ? warn('The clock of this device is wrong.', ' Reload the page to see the right dates.', 'Reload', () => location.reload()) : route(true))).catch((e) => console.warn(e));
 const ahead = (name) => { if (!navigator.connection?.saveData) ROUTES[name]().catch(() => {}); };
 
-// How many changes to the student's own classes they have not seen yet, on the Catalog changes tab. recount: a page that is drawn again, with a newer list or on another day, counts them again.
+// How many changes to the student's own classes they have not seen yet, on the Catalog changes tab.
 let recount = () => {};
 function badge() {
   const tab = document.querySelector('[data-nav=changes]'); let last = 0;
@@ -126,7 +126,7 @@ for (const k of ['wheel', 'touchstart', 'pointerdown', 'keydown', 'click', 'inpu
 const worker = (() => { try { return navigator.serviceWorker ?? null; } catch { return null; } })(); // a browser that refuses all storage may refuse even the question
 const inUse = () => touched || !!document.querySelector('dialog[open],.data-confirm');
 
-// The page could not open: its saved code may be too old for the list. The worker asks the server first next time, and an untouched page tries that once by itself.
+// The page could not open: its saved code may be too old for the list. An untouched page asks the server once more.
 function failed() {
   const sw = worker?.controller; if (!sw) return; sw.postMessage({ type: 'failed' }); if (inUse()) return;
   try { if (Date.now() - sessionStorage.getItem('retried') < 864e5) return; sessionStorage.setItem('retried', Date.now()); } catch { return; }
@@ -144,7 +144,7 @@ function offline() {
   document.readyState === 'complete' ? idle(register) : addEventListener('load', () => idle(register), { once: true });
 }
 
-// A button whose window comes in a file of its own: without a connection, or where that file is of a newer version by now, it says so and does not stay silent.
+// A button whose window comes in a file of its own says so when that does not load.
 addEventListener('unhandledrejection', (e) => { if (touched && /import|export|fetch|load|network|\.json \d/i.test(e.reason?.message)) toast('This did not load. Check your connection, then reload the page.'); });
 
 // Undo from the keyboard: what messages on this page offered to undo, the last one first, until something else changes.
@@ -152,7 +152,7 @@ addEventListener('keydown', (e) => {
   if (e.key?.toLowerCase() !== 'z' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.target.closest?.('input,textarea,select')) return;
   if (undoLast()) e.preventDefault();
 });
-// The browser cannot save (storage full, blocked, or private browsing), or this page is older than what is saved. The warning stays on every page until a change is saved again.
+// The browser cannot save, or this page is older than what is saved. The warning stays until a change is saved.
 let unsaved = null;
 function warn(strong, text, button, onClick) {
   unsaved?.remove();

@@ -230,7 +230,7 @@ export default {
     await b.page.waitForTimeout(300);
     const got = await stateOf(b.page), want = seeded();
     for (const [term, x] of Object.entries(want.sched)) { const { g, c, ...rest } = got?.sched?.[term] ?? {}; assert.deepEqual(rest, x, `sched.${term} restored`); }
-    for (const k of ['profile', 'interest', 'notes', 'plan']) for (const [kk, v] of Object.entries(want[k])) assert.deepEqual(got?.[k]?.[kk], v, `${k}.${kk} restored`);
+    for (const k of ['profile', 'interest', 'notes', 'plan']) for (const [kk, v] of Object.entries(want[k])) { if (k === 'plan' && kk === next) { for (const e of v) assert.ok(got.plan[next].some((x) => x.g === e.g), `${e.g} restored`); continue; } /* joined with the schedule once it is open */ assert.deepEqual(got?.[k]?.[kk], v, `${k}.${kk} restored`); }
   },
   async 'a device link and a backup whose semester is over still load, as what is to be confirmed'(t) {
     const state = { v: 1, sched: { [next]: { active: 0, list: [{ name: 'A', picks: [plainClass.crn] }], g: { [plainClass.crn]: plainClass.g } } } }, link = 'data/' + await encodeShare({ kind: 'backup', state });
