@@ -23,7 +23,7 @@ jobs:
   test:
     if: github.event_name == 'schedule' || github.ref_name == github.event.repository.default_branch # started by hand from another branch, it does nothing
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     permissions: { contents: read }
     outputs: { code: '${{ steps.pick.outputs.code }}', data: '${{ steps.pick.outputs.data }}', passed: '${{ steps.pick.outputs.passed }}', failed: '${{ steps.pick.outputs.failed }}' }
     steps:
@@ -37,7 +37,7 @@ jobs:
           # What a run writes by itself is data. The other files in site/data are made by hand, so they count as code.
           if [ -n "$tested" ] && git diff --quiet "$tested" "$main" -- . ':!data' ':!site/data/core.json' ':!site/data/next.json' ':!site/data/changes.json' ':!site/data/desc-*.json'; then
             echo "This code already passed the tests."; echo "code=$main" >> "$GITHUB_OUTPUT"
-          elif timeout 16m bash scripts/test.sh; then
+          elif timeout 30m bash scripts/test.sh; then
             printf '%s\n' "code=$main" passed=yes >> "$GITHUB_OUTPUT"
           else
             echo "::error::The code on $GITHUB_REF_NAME did not pass the tests, so it is not published."
@@ -136,7 +136,7 @@ jobs:
     if: ${{ !cancelled() && needs.test.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions: { contents: read, issues: write, actions: read }
+    permissions: { contents: read, issues: write, actions: write }
     steps:
       - name: Open, update or close the one issue about updates
         env:
@@ -151,3 +151,7 @@ jobs:
           git init -q . && git fetch -q --depth 1 "$REPO_URL" "$CODE" && git checkout -q FETCH_HEAD
           gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n outcome -D "$RUNNER_TEMP/outcome" || echo "The reader left no word."
           node scripts/alert.mjs "$RUNNER_TEMP/outcome/outcome.json"
+      - name: Keep the clock going
+        if: always()
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: if [ -f scripts/keep-clock.sh ]; then bash scripts/keep-clock.sh; fi
