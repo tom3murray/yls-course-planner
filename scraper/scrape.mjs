@@ -12,7 +12,7 @@ import { launch } from './browser.mjs';
 import { openSite, pool } from './page.mjs';
 import { healed } from './direct.mjs';
 import { FIELDS, tidy, mend, mendExams, examsIn, whose, judge, similar, goesOn, hasBegun, isOver, ownNumbers, withPast, renames, takenBack, judgeLog, mergeLog } from './judge.mjs';
-import { translate, sound } from './meaning.mjs';
+import { oddExams, translate, sound } from './meaning.mjs';
 import { ReadError, say } from './causes.mjs';
 import { key } from '../scripts/labels.mjs';
 import { inRecord, goodLink, labelOf } from './terms.mjs';
@@ -179,6 +179,7 @@ async function main() {
       if (over) for (const e of before) if (!ids.includes(e.crn)) list.push(e); // the record of a finished term stays
       exams = list; examsOdd += issues.field.length - was;
     } catch (e) { log('WARNING: keeping stored exams for', t.label, '-', e.message.split('\n')[0]); }
+    if (!over) for (const i of oddExams(exams ?? prev?.exams ?? [])) { issues.meaning.push(`${t.label}: ${i.text}`); about.add(`${t.code} examkind ${i.token}`); }
     log(t.label, courses.length, 'courses,', exams ? exams.length + ' exams' : 'exams not read', `(${how})`);
     return { prev, held: isHeld, kept, exams: !!exams, same, how, data: { term: t.code, label: t.label, courses, exams: exams ?? prev?.exams ?? [], ...(got.left ? { left: got.left } : {}) } };
   };

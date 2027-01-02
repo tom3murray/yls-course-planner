@@ -2,7 +2,7 @@
 // A page that is down, has moved, asks for a sign-in or looks different changes nothing: what is stored stays, with its date, and the alert names the page.
 // Usage: node scraper/yearly.mjs     Env: DATA_DIR, OUTCOME_FILE (adds to `also`, or is the cause when the course list had none), LIVE_STATUS (raw/_status.json of the live site: nothing is read twice within 20 hours), CALENDAR_URL, RULES_URL (tests), NO_RULES
 import { readFile, writeFile, rename } from 'node:fs/promises'; import { execFileSync } from 'node:child_process'; import { existsSync } from 'node:fs'; import { resolve } from 'node:path'; import { pathToFileURL } from 'node:url';
-import { calendarLinks, isCalendar, keepFeed, sameDates, plainText, readFeed, readYear, waitOn, wrong } from './calendar.mjs'; import { bulletinYear, checkRules, isPage, newestBulletin, PAGES, RULES, tellDegree, tellRule, watchDegree } from './rules.mjs'; import { say } from './causes.mjs';
+import { calendarLinks, isCalendar, keepFeed, sameDates, plainText, readFeed, readYear, waitOn, wrong } from './calendar.mjs'; import { bulletinYear, checkRules, isPage, newestBulletin, PAGES, RULES, settledOn, tellDegree, tellRule, watchDegree } from './rules.mjs'; import { say } from './causes.mjs';
 
 const DATA = process.env.DATA_DIR ? pathToFileURL(resolve(process.env.DATA_DIR) + '/') : new URL('../data/', import.meta.url), CAL = new URL('calendar.json', DATA), RUL = new URL('rules.json', DATA), STATUS = new URL('raw/_status.json', DATA);
 const LIST = process.env.CALENDAR_URL || 'https://law.yale.edu/study-law-yale/academic-calendar-resources', FEED = new URL('/upcoming-events-ical/27556/all', LIST).href;
@@ -14,7 +14,7 @@ async function get(url) { // a page, or the text of a PDF when this machine can 
 }
 const tried = async (f, or) => { try { return await f(); } catch (e) { log('not read:', e.message.split('\n')[0]); return or; } };
 
-const status = await json(STATUS, {}), parts = (status.parts ??= {}), cal = { ...await json(CAL, null) }, notes = []; cal.terms ??= {}; cal.grading ??= {}; cal.waits ??= {}; cal.torn ??= {}; const stored = { ...cal.terms };
+const status = await json(STATUS, {}), parts = (status.parts ??= {}), cal = { ...await json(CAL, null) }, notes = []; cal.terms ??= {}; cal.grading ??= {}; cal.waits ??= {}; cal.torn ??= {}; cal.odd ??= {}; cal.certify ??= {}; const stored = { ...cal.terms };
 // Check times alone are not saved to the repository, so the live site may know of a later reading.
 const live = process.env.LIVE_STATUS ? (await json(process.env.LIVE_STATUS, null))?.parts ?? {} : {}; for (const k of ['calendar', 'rules']) if (Date.parse(live[k]?.at) <= +now && !(Date.parse(parts[k]?.at) > Date.parse(live[k].at))) parts[k] = live[k];
 const today = (k) => now - Date.parse(live[k]?.at) < 20 * 36e5, next = (status.terms ?? []).map((t) => t.code).filter((c) => !c.endsWith('02')).sort().at(-1);
@@ -24,7 +24,9 @@ if (list) for (const { year, url, pdf } of calendarLinks(list, LIST).filter((l) 
   const html = await tried(() => get(url)), text = pdf ? html : plainText(html ?? ''); if (!text || (!pdf && !isCalendar(text, year))) { if (!pdf) { missed = true; if (text) { log('not a calendar:', url); if (next && next === (next.endsWith('03') ? year + '03' : year + 1 + '01')) lost ||= [next, url]; } } continue; } const r = readYear(text, year); notes.push(...r.notes);
   for (const [code, t] of Object.entries(r.terms)) { const was = cal.terms[code];
     read++; if (pdf && was && !/\.pdf$/.test(was.source)) continue; // the page is kept up to date, the PDF is not
-    if (r.torn[code]) cal.torn[code] = `${r.torn[code]} (${url})`; else delete cal.torn[code]; if (!waitOn(cal.waits, code, t, was, day)) { cal.waits[code].source = url; continue; }
+    if (r.torn[code]) cal.torn[code] = `${r.torn[code]} (${url})`; else delete cal.torn[code];
+    const had = cal.odd[code] ?? []; cal.odd[code] = (r.odd[code] ?? []).filter((x) => x.to >= day).map((x) => ({ ...x, since: had.find((y) => y.on === x.on && y.to === x.to && y.what === x.what)?.since ?? day })); if (!cal.odd[code].length) delete cal.odd[code]; if (r.certify[code]) cal.certify[r.certify[code].slice(0, 4) + '03'] = r.certify[code];
+    if (!waitOn(cal.waits, code, t, was, day)) { cal.waits[code].source = url; continue; }
     cal.terms[code] = { ...(was?.adddrop && { adddrop: was.adddrop }), ...t, source: url, read: day }; }
   if (!pdf) for (const code of [year + '03', year + 1 + '01']) if (!r.terms[code] && (code === next || cal.terms[code]?.exams?.[1] >= day) && lost?.[0] !== next) lost = [code, url]; // the page is there, and the term students plan on, or one we have, cannot be read from it
 }
@@ -32,9 +34,9 @@ const feed = today('calendar') ? '' : await tried(() => get(FEED)); if (feed) ke
 for (const [code, t] of Object.entries(stored)) if (sameDates(t, cal.terms[code])) cal.terms[code] = t; else log('changed:', code); // where and when a date was read first
 if (read && !lost && !missed) parts.calendar = { at: now.toISOString() };
 for (const [code, t] of Object.entries(cal.terms)) if (wrong(t, code.endsWith('03') ? 'fall' : 'spring', code)) delete cal.terms[code];
-for (const k of ['waits', 'torn']) { for (const code of Object.keys(cal[k])) if (!(cal.terms[code]?.exams[1] >= day)) delete cal[k][code]; if (!Object.keys(cal[k]).length) delete cal[k]; }
+for (const k of ['waits', 'torn', 'odd']) { for (const code of Object.keys(cal[k])) if (!(cal.terms[code]?.exams[1] >= day)) delete cal[k][code]; if (!Object.keys(cal[k]).length) delete cal[k]; }
 cal.terms = Object.fromEntries(Object.entries(cal.terms).sort()); cal.grading = Object.fromEntries(Object.entries(cal.grading).sort());
-await save(CAL, JSON.stringify(cal, null, 1)); log(read, 'terms read,', Object.keys(cal.terms).length, 'kept', notes.join('; '));
+if (!Object.keys(cal.certify).length) delete cal.certify; await save(CAL, JSON.stringify(cal, null, 1)); log(read, 'terms read,', Object.keys(cal.terms).length, 'kept', notes.join('; '));
 // ---- the rules
 let rules = await json(RUL, null) ?? {}, unread = []; const answers = {};
 if (!process.env.NO_RULES && !today('rules')) {
@@ -53,6 +55,8 @@ if (process.env.OUTCOME_FILE) {
   else if (lost) also.push(say('calendar', `The dates of ${term(lost[0])} could not be read from ${lost[1]}.${why}`));
   else if (old(parts.calendar?.at)) also.push(say('calendar', `The academic calendar (${LIST}) was last read ${when(parts.calendar)}.${why}`));
   if (less.length) also.push(say('calendarLess', less.join(' ')));
+  const odd = Object.entries(cal.odd ?? {}).map(([c, l]) => [c, l.filter((x) => x.to >= day && !settledOn(x.since, day))]).filter(([, l]) => l.length); // a day under "compared" since then: a person has looked at them
+  if (odd.length) also.push(say('calendarOdd', odd.map(([c, l]) => `${term(c)} (${cal.terms[c].source}): ${l.map((x) => `${days(x.to > x.on ? [x.on, x.to] : [x.on]).replace(', ', ' to ')}, "${x.what}"`).join('; ')}.`).join(' ')));
   if (unread.length && old(parts.rules?.at)) also.push(say('rulePages', `They were last read ${when(parts.rules)}. Not readable today: ${unread.map((id) => `${PAGES[id].name} (${answers[id].join(', ')})`).join('; ')}.`));
   if (out && also.length) await writeFile(process.env.OUTCOME_FILE, JSON.stringify(out.ok && !out.cause && !out.held ? { ...out, ...also[0], also: also.slice(1) } : { ...out, also: [...(out.also ?? []), ...also] }, null, 1));
 }

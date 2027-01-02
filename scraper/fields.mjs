@@ -63,7 +63,8 @@ export function meetsOf(list) {
   return out;
 }
 
-const NOBODY = /^(staff|faculty|instructors?|professors?|tb[ad]|to be (announced|determined|named)|none|n\/?a|not (yet )?(named|assigned|announced)|unassigned|various|visiting (faculty|professor))\.?$/i;
+// What stands where a name would while nobody is named: "Faculty Member", "Instructor Pending", "Staff 2". Every word has to be one of these, so a person called Staff with a first name stays a person.
+const HOLDS = String.raw`staff|faculty|instructors?|professors?|lecturers?|teachers?|t\.?b\.?[adn]|(?:to|will) be|announced|determined|named|assigned|arranged|confirmed|pending|forthcoming|vacan(?:t|cy)|unknown|unassigned|unnamed|various|multiple|none|n\/?a`, NOBODY = new RegExp(String.raw`^(?=.*(?<!\p{L})(?:${HOLDS})(?!\p{L}))(?:(?:${HOLDS}|members?|visiting|adjunct|guest|other|new|names?|appointment|approval|later|not|yet|no|of|the|by|yale|yls|law school|\d+)(?!\p{L})[\s,.:()–-]*)+$`, 'iu');
 const SUFFIX = /^(jr|sr|ii|iii|iv)\.?$/i, DEGREE = /,\s*(?:(?:[Pp][Hh]\.?\s?[Dd]|[Jj]\.?\s?[Dd]|[Ee]sq(?:uire)?|LL\.?\s?[BM]|[JS]\.?\s?[SJ]\.?\s?D|M\.?\s?(?:B\.?\s?A|D|P\.?\s?[AHP]|S\.?\s?W|Sc|S|A|Phil|Ed)|B\.?\s?[AS]|D\.?\s?Phil|Ed\.?\s?D|R\.?\s?N)\.?)(?=\s*(?:$|,|;|\/|&|and\b))/g;
 /** The people a text names, one by one. "Jr." stays with the name before it, degrees are left out, and "Staff" and "TBA" are nobody. */
 export const split = (s) => squash(String(s ?? '')).replace(DEGREE, '').split(/\s*,\s*and\s+|\s+and\s+|\s*,(?!\s*(?:Jr|Sr|II|III|IV)\b)\s*/i).map(squash).filter((n) => n && !NOBODY.test(n) && !SUFFIX.test(n));
@@ -72,7 +73,7 @@ const proper = (n) => (/[a-z]/.test(n) || !/\p{Lu}{3}.*\s|\s.*\p{Lu}{3}/u.test(n
 /** People as we store them, "A, B, and C", whatever the separators, titles or order of first and last name. known: lower-case name -> name. */
 export function namesOf(v, known = new Map()) {
   if (Array.isArray(v)) v = v.map((x) => (x && typeof x === 'object' ? x.FullName ?? x.Name ?? x.Label : x)).filter((x) => typeof x === 'string').join('; ');
-  let s = textOf(v); if (s === undefined || (s.trim() && !/\p{L}/u.test(s))) return undefined;
+  let s = textOf(v); if (s === undefined || (s.trim() && !/\p{L}/u.test(s))) return undefined; if (NOBODY.test(squash(s))) return ''; // before "N/A" is taken for two people
   const given = s; s = squash(decode(s).replace(/<br\s*\/?>|[\r\n|]+/gi, '; ').replace(/<?[^\s<>,;@]+@[\w.-]+>?/g, ' ').replace(/\((yale|yls|law school|primary|secondary|visiting|instructor|lead)\)/gi, ' ').replace(/<[^>]*>/g, ' ')).replace(/\s+([,;])/g, '$1');
   s = s.replace(DEGREE, '').replace(/(^|[,;/&]\s*|\band\s+)(prof(essor|\.)|dr\.)\s+/gi, '$1');
   let parts = s.split(/\s*[;/]\s*|\s+&\s+/).filter(Boolean); const sure = parts.length > 1;

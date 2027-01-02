@@ -4,7 +4,7 @@
 //   2. what was learned before (data/meanings.json);
 //   3. the classes themselves: they are read again and again, so if a value vanishes and its classes now all carry one new value, that is its new name.
 // What none of them explains is `unknown`: reported, and the stored value of a class stays.
-import { key, tagOf, REQS, STATUS, GRADES, ENROLLS, EVALS } from '../scripts/labels.mjs';
+import { key, tagOf, REQS, STATUS, GRADES, ENROLLS, EVALS } from '../scripts/labels.mjs'; import { kindOf } from '../site/js/lib/schedule.js'; import { clean } from '../scripts/titles.mjs';
 const table = (rows) => new Map(rows.flatMap(([v, ...words]) => words.map((w) => [key(w), v])));
 const KINDS = {
   status: { field: 'status', words: table(STATUS), name: 'class status', values: [1, 2, 3, 4], none: 0 },
@@ -119,4 +119,9 @@ export function translate(rows, prev, lists, mem, now = Date.now(), past = new M
   // A new term without any labels may only be unfinished, so that is reported when it lasts.
   const mild = (i) => i.mild || i.later || !/^(#|gone)/.test(i.token) && ['req', 'enroll', 'work'].includes(i.kind);
   return { kept, told, notes, issues: issues.filter((i) => { if (!mild(i)) return true; const k = `${i.kind} ${i.token}${/^gone before/.test(i.token) ? ' ' + new Date(now).getUTCFullYear() + (new Date(now).getUTCMonth() < 7 ? 'a' : 'b') : ''}`; mem.seen[k] ??= new Date(now).toISOString(); const old_ = now - Date.parse(mem.seen[k]) >= 30 * 864e5; return i.later ? old_ : !old_; }) };
+}
+/** Kinds of exam we do not know: [{token, text}]. Students see the catalog's own words for them (oddKind in site/js/lib/schedule.js). Said as long as it lasts, like unknown grading. */
+export function oddExams(exams) {
+  const by = new Map(); for (const e of exams) { const k = clean(e.kind), d = clean(e.desc); if (kindOf({ k, d }) === null) by.set(d || k, [...(by.get(d || k) ?? []), e]); }
+  return [...by].map(([w, l]) => ({ token: w, text: `kind of exam "${w}" on ${l.length} class${l.length === 1 ? '' : 'es'}, for example CRN ${l[0].crn}` }));
 }

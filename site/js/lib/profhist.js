@@ -8,10 +8,8 @@ export const profId = (name, D) => index(D).get(name)?.id ?? name.toLowerCase().
 /** The last term in which a professor taught anything here. */
 export const lastTaught = (name, D) => (index(D).get(name)?.off ?? []).reduce((m, o) => (o.t > m ? o.t : m), '');
 
-/** Words that stand where a name would, while the school has not named anyone. */
-const NOBODY = /^(staff|faculty|tb[ad]|to be (announced|determined)|instructor|various|vacant|unknown|n\/a)\.?$/i;
 /** THE ONE TEST of who still teaches here: someone who taught a class at YLS in the last four terms. Nobody else is named as a teacher to expect, to hope for or to go by. */
-export const teachesHere = (name, D) => !NOBODY.test(name) && lastTaught(name, D) >= since(D);
+export const teachesHere = (name, D) => lastTaught(name, D) >= since(D);
 /** Of these classes, those of people who still teach here, or all of them where nobody does. */
 export const byThoseHere = (off, D) => { const l = off.filter((o) => !o.prof.length || o.prof.some((n) => teachesHere(n, D))); return l.length ? l : off; };
 /** Whom a student can hope for: everyone who taught the course and still teaches here. */

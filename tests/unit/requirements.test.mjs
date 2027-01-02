@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import './known.mjs';
 import { readFileSync } from 'node:fs';
-import { indexCore } from '../../site/js/lib/data.js';
+import { came, useDates } from '../../site/js/lib/dates.js'; import { indexCore } from '../../site/js/lib/data.js';
 import { blank } from '../../site/js/lib/store.js'; import { firstTerms } from '../../scripts/firstterm.mjs';
 import * as P from '../../site/js/lib/planops.js';
 import { audit, assign, gaps, effectiveTerm, takenMap } from '../../site/js/lib/requirements.js';
@@ -32,6 +32,9 @@ test('a student tag beats the automatic choice', () => { const a = run({ 202703:
 test('PR needs one course of 2 units', () => assert.equal(run({ 202603: [{ g: 'tiny' }], 202703: [{ g: 'tiny' }] }).get('pr').status, 'short'));
 test('writing is never assumed; a paper course is suggested for the Substantial Paper, never for the SAW', () => { const a = run({ 202703: [{ g: 'paper' }] }), s = a.get('saw'); assert.equal(s.status, 'short'); assert.match(s.text, /supervise and approve/); assert.doesNotMatch(s.text, /may qualify/); assert.equal(s.need_key, null); assert.match(a.get('sp').text, /may qualify: paper/); });
 test('a SAW written in a credit/fail course must be graded, so it counts; ungraded student work does not', () => { const a = run({ 202703: [{ g: 'cf', tag: 'saw' }] }); assert.equal(a.get('saw').status, 'ontrack'); assert.equal(a.get('graded').planned, 3); assert.equal(run({ 202703: [{ custom: 'Law journal', u: 3, tag: 'saw' }] }).get('saw').status, 'short'); assert.equal(run({ 202703: [{ g: 'cf', tag: 'sp' }] }).get('sp').status, 'ontrack'); });
+test('the writing deadline is the day of Yale’s calendar, and August 1 without one', (t) => {
+  t.after(() => { came.certify = {}; }); const text = () => run({ 202701: [{ g: 'paper', tag: 'sp' }] }).get('writingdeadline').text; assert.match(text(), /by August 1, 2027/); useDates({ certify: { 202703: '2027-08-02' } }); assert.match(text(), /by August 2, 2027/);
+});
 test('writing deadline follows the penultimate term', () => {
   const ok = run({ 202701: [{ g: 'paper', tag: 'sp' }] }).get('writingdeadline'); assert.equal(ok.status, 'ontrack'); assert.match(ok.text, /August 1, 2027/);
   assert.equal(run({ 202703: [{ g: 'paper', tag: 'sp' }] }).get('writingdeadline').status, 'short');
